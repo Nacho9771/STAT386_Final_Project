@@ -1,0 +1,17 @@
+[project]
+name = "stat386-final-project"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Nacho9771", email = "cgordon0@byu.edu" }
+]
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+stat386-final-project = "stat386_final_project:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
