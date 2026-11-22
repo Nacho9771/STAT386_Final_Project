@@ -8,3 +8,33 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Review API responses include public user IDs/text; publish aggregates only.
+**/raw/reviews/
+**/raw/store_tags/
+**/raw/failures/
+.env
+.env.*
+# Large upstream reference catalog; pinned URL and SHA-256 are saved with frame.
+/data/external/*.csv
+/data/external/*.part
+
+# Local originals and pre-cleanup backups stay on this computer.
+/local_backups/
+/data/raw/
+/data/source_summaries/
+/data/processed/
+/data/external/
+
+# Commit the final study and its provenance, not intermediate/repeated reports.
+/data/study/*
+!/data/study/study_games.csv
+!/data/study/study_game_tags.csv
+!/data/study/data_dictionary.json
+!/data/study/study_validation.json
+!/data/study/study_collection.json
+!/data/study/sampling_frame.json
+!/data/study/sampling_frame.csv
+!/data/study/selection_order.json
+!/data/study/search_frame_attempt.json
+/data/snapshots.zip.tmp

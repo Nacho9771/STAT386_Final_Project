@@ -1,7 +1,7 @@
 [project]
 name = "stat386-final-project"
 version = "0.1.0"
-description = "Add your description here"
+description = "Reproducible acquisition and analysis of indie games on Steam"
 readme = "README.md"
 authors = [
     { name = "Nacho9771", email = "cgordon0@byu.edu" }
@@ -11,6 +11,8 @@ dependencies = []
 
 [project.scripts]
 stat386-final-project = "stat386_final_project:main"
+steam-pilot = "stat386_final_project.acquire:main"
+steam-study = "stat386_final_project.study:main"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]
