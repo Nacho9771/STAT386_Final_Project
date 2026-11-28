@@ -1,0 +1,26 @@
+{
+  "policy_version": 1,
+  "input_games": 1000,
+  "included_games": 741,
+  "tag_rows": 11688,
+  "decision_counts": {
+    "include": 741,
+    "exclude": 259
+  },
+  "reason_counts": {
+    "store_mature_descriptor": 244,
+    "restricted_tag": 92,
+    "restricted_title": 25
+  },
+  "blocked_descriptor_ids": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "names_anonymized": false,
+  "network_requests": 0,
+  "scope": "Content-screened subset of the original sample; no replacement games.",
+  "limitation": "Automated metadata screening is not a guarantee of suitability. Original research inputs may contain mature labels; use only analysis exports for presentation."
+}

@@ -10,9 +10,7 @@ requires-python = ">=3.14"
 dependencies = []
 
 [project.scripts]
-stat386-final-project = "stat386_final_project:main"
-steam-pilot = "stat386_final_project.acquire:main"
-steam-study = "stat386_final_project.study:main"
+stat386-final-project = "stat386_final_project.__main__:main"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]

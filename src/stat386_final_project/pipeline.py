@@ -1,143 +1,28 @@
-"""Build a pinned Indie reference frame and collect a reproducible research sample.
+"""Run the main acquisition and preparation steps.
 
-Use ``uv run python -m stat386_final_project.study --stage frame`` first, then
-``--stage collect``. The frozen frame, selection order, audit, and raw responses
-are saved; stages resume without repeating successful requests.
+1. Reuse the frozen candidate frame and selection order.
+2. Read saved responses (or explicitly collect online).
+3. Reproduce the original tables, then export the classroom subset.
+
+Use ``python -m stat386_final_project acquire`` or ``clean`` from the project root.
 """
 
 from __future__ import annotations
 
-import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import csv
 import hashlib
 import gzip
-from html import unescape
 import json
 from pathlib import Path
 import random
-import re
-import sys
 from zipfile import ZipFile, ZIP_DEFLATED
 from urllib.request import Request, urlopen
 
-from .acquire import (AcquisitionError, CacheMissError, REVIEW_FILTERS, SEARCH_URL, SearchResults,
-                      Snapshot, SteamClient, load_json, save_json, utc_now)
-from .clean import clean_game, parse_release_date, validate_tables, write_tables
-
-FRAME_PARAMS = {"count": 100, "tags": 492, "category1": 998,
-                "sort_by": "Name_ASC", "infinite": 1,
-                "cc": "us", "l": "english", "ignore_preferences": 1}
-
-
-def parse_catalog_page(html: str) -> list[dict]:
-    """Extract each search row's ID, title, and listed date, keeping raw dates."""
-    rows = []
-    for anchor in re.findall(r'<a\b[^>]*class="[^"]*search_result_row[^"]*"[^>]*>.*?</a>', html, flags=re.S):
-        parser = SearchResults()
-        parser.feed(anchor)
-        if not parser.records:
-            continue
-        row = parser.records[0]
-        match = re.search(r'<div\b[^>]*class="[^"]*search_released[^"]*"[^>]*>(.*?)</div>', anchor, flags=re.S)
-        raw = unescape(re.sub(r"<[^>]+>", "", match.group(1))).strip() if match else ""
-        row.update(search_release_date_raw=raw, search_release_date=parse_release_date(raw),
-                   indie_evidence="steam_search_Indie_tag_492")
-        rows.append(row)
-    return rows
-
-
-def build_search_frame(data_dir: str | Path = "data", *, offline: bool = False) -> dict:
-    """Walk every name-ordered result page and validate the returned offsets.
-
-    The source is a changing public catalog, not an instantaneous census.
-    Completion requires every page, a terminal page, and >=99% count coverage.
-    Duplicate/count drift is recorded because this catalog can change mid-crawl.
-    Previously saved successful pages resume without new requests.
-    """
-    root = Path(data_dir)
-    output = root / "study"
-    client = SteamClient(root / "raw", offline=offline)
-    frame_path = output / "sampling_frame.json"
-    if frame_path.exists():
-        existing = load_json(frame_path)
-        if existing.get("complete"):
-            print(f"Reusing frozen frame: {len(existing['candidates'])} candidate IDs", flush=True)
-            return existing
-    by_id, pages, errors = {}, [], []
-    offset = 0
-    started = utc_now()
-    terminal = False
-    while offset <= 250000:
-        snapshot = client.get("catalog_search", SEARCH_URL, {**FRAME_PARAMS, "start": offset})
-        response = snapshot.payload
-        if response.get("success") != 1 or not isinstance(response.get("results_html"), str):
-            raise AcquisitionError(f"Unsuccessful frame page at offset {offset}")
-        rows = parse_catalog_page(response["results_html"])
-        total = response.get("total_count")
-        if not isinstance(total, int) or total <= 0:
-            raise AcquisitionError(f"Invalid catalog total at offset {offset}")
-        ids = {r["appid"] for r in rows}
-        if response.get("start") != offset:
-            errors.append(f"Returned offset {response.get('start')} differs from requested {offset}")
-        if len(ids) != len(rows):
-            errors.append(f"Duplicate app IDs within offset {offset}")
-        if not rows:
-            if offset < total:
-                errors.append(f"Empty page before reported end at {offset}/{total}")
-            else:
-                terminal = True
-            pages.append({"offset": offset, "records": 0, "reported_total": total, "snapshot": snapshot.path})
-            break
-        for row in rows:
-            row["first_observed_offset"] = offset
-            by_id.setdefault(row["appid"], row)
-        pages.append({"offset": offset, "records": len(rows), "reported_total": total,
-                      "snapshot": snapshot.path})
-        if len(pages) % 10 == 0:
-            print(f"Frame: {len(by_id)} unique IDs; offset {offset}/{total}; gaps={len(errors)}", flush=True)
-            save_json(output / "frame_progress.json", {"started_at": started, "last_offset": offset,
-                      "unique_ids": len(by_id), "errors": errors, "pages_completed": len(pages)})
-        if errors:
-            break
-        # Steam rounds start to page boundaries, even after a short last page.
-        offset += 100
-    candidates = sorted(by_id.values(), key=lambda r: r["appid"])
-    pool = [r for r in candidates if r["search_release_date"] is None or
-            "2020-01-01" <= r["search_release_date"] <= "2025-12-31"]
-    maximum_total = max((p['reported_total'] for p in pages), default=0)
-    count_coverage = len(candidates) / maximum_total if maximum_total else 0
-    if count_coverage < 0.99:
-        errors.append(f"Catalog count coverage below 99%: {count_coverage:.5f}")
-    frame = {
-        "schema_version": 1, "started_at": started, "finished_at": utc_now(),
-        "complete": terminal and not errors, "errors": errors,
-        "method": "exhaustive_name_ordered_search_pages_then_individual_random_permutation",
-        "params": FRAME_PARAMS, "pages": pages, "catalog_unique_ids": len(candidates),
-        "candidates": pool, "sampling_pool_size": len(pool),
-        "catalog_release_year_counts": dict(Counter((r["search_release_date"] or "unknown")[:4] for r in candidates)),
-        "pool_release_year_counts": dict(Counter((r["search_release_date"] or "unknown")[:4] for r in pool)),
-        "network_requests": client.requests, "cache_hits": client.cache_hits,
-        "count_coverage": count_coverage,
-        "reported_total_range": [min((p['reported_total'] for p in pages), default=0), maximum_total],
-        "duplicate_rows_across_pages": sum(p['records'] for p in pages)-len(candidates),
-        "coverage": "Currently searchable US-region Indie-tagged game results; ignore_preferences=1; includes unknown dates for metadata screening. Delisted/region-hidden/unindexed games and indie games without this tag are outside the frame.",
-        "date_screening": "Search-listed dates outside 2020-2025 are outside the frame definition. Unknown dates remain eligible for Store screening. Store dates and paid/product eligibility are rechecked after randomization.",
-        "dynamic_catalog_note": "Enumeration covers a collection interval; offset/count checks cannot recover every item removed or inserted behind the cursor. Count coverage measures agreement with reported totals, not proof of identity-level completeness.",
-    }
-    # Keep the complete observed catalog, including excluded years, for auditing.
-    save_json(output / "catalog_observed.json.gz", {"candidates": candidates})
-    save_json(frame_path, frame)
-    with (output / "sampling_frame.csv").open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(pool[0]) if pool else ["appid"])
-        writer.writeheader()
-        writer.writerows(pool)
-    print(f"Frame finished: complete={frame['complete']}; catalog={len(candidates)}; pool={len(pool)}; errors={errors}", flush=True)
-    if not frame["complete"]:
-        raise AcquisitionError("Frame incomplete; inspect sampling_frame.json before collecting")
-    return frame
-
+from .acquire import (AcquisitionError, CacheMissError, REVIEW_FILTERS,
+                      SteamClient, load_json, save_json, utc_now)
+from .clean import clean_game, parse_release_date, validate_tables, write_tables, prepare_safe_tables
 
 CATALOG_REVISION = "6c21457b9ebf0a6a7f5b91e11281d65d456ea30e"
 CATALOG_SHA256 = "1b48008b01a799d82385d6e66ba0cb65dd477b6aa4b6c2ec8c443025ab6880ad"
@@ -154,13 +39,14 @@ def bundle_snapshots(data_dir: str | Path = "data") -> dict:
     folders = [root / "raw" / name for name in (
         "store", "steamspy", "players", "search", "catalog_search", "frame_probe",
         "steamspy_listing", "steamspy_catalog")]
-    folders += [root / "source_summaries" / name for name in ("reviews", "store_tags")]
+    folders += [root / "source_summaries" / name for name in ("reviews", "store_tags", "steamcharts")]
     files = sorted(p for folder in folders if folder.exists() for p in folder.iterdir()
                    if p.is_file() and (p.name.endswith(".json") or p.name.endswith(".json.gz")))
     if not files:
         raise AcquisitionError("No permitted loose snapshots to archive")
-    destination = root / "snapshots.zip"
-    temporary = root / "snapshots.zip.tmp"
+    destination = root / "source" / "snapshots.zip"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name("snapshots.zip.tmp")
     entries = []
     with ZipFile(temporary, "w", compression=ZIP_DEFLATED, compresslevel=6) as archive:
         for path in files:
@@ -175,6 +61,11 @@ def bundle_snapshots(data_dir: str | Path = "data") -> dict:
             if member.startswith("source_summaries/store_tags/"):
                 if set(record["payload"]) != {"appid", "tags"}:
                     raise AcquisitionError(f"Tag projection contains unexpected fields: {path}")
+            if member.startswith("source_summaries/steamcharts/"):
+                if set(record["payload"]) != {"appid", "months"}:
+                    raise AcquisitionError(f"Historical projection contains unexpected fields: {path}")
+                if any(set(row) != {"month", "average_ccu", "peak_ccu"} for row in record["payload"]["months"]):
+                    raise AcquisitionError(f"Historical projection has unexpected row fields: {path}")
             archive.writestr(member, body)
             entries.append({"path": member, "bytes": len(body), "sha256": hashlib.sha256(body).hexdigest()})
         manifest = {"schema_version": 1, "created_at": utc_now(), "snapshot_count": len(entries),
@@ -206,14 +97,14 @@ def catalog_header(header: list[str]) -> list[str]:
 
 
 def build_frame(data_dir: str | Path = "data", *, offline: bool = False) -> dict:
-    """Build a stable ID-only sampling frame from a checksum-pinned public catalog.
+    """Build a stable ID-based sampling frame from a checksum-pinned public catalog.
 
     The source is MIT-labeled and its CSV was published June 20, 2026. Only
     identifiers, names, dates, and Indie inclusion evidence are used; popularity,
-    ownership, review, price, and player outcomes are freshly collected separately.
+    ownership, review, price, and player outcomes are collected separately from the APIs.
     """
     root = Path(data_dir)
-    output = root / "study"
+    output = root / "supporting"
     frame_path = output / "sampling_frame.json"
     if frame_path.exists():
         existing = load_json(frame_path)
@@ -301,7 +192,7 @@ def build_frame(data_dir: str | Path = "data", *, offline: bool = False) -> dict
         "scope_change": "Rate-limited Steam search enumeration was incomplete and was not used to select the study. A versioned published catalog supplies ID/date/Indie evidence only; all study outcomes come from the acquisition APIs.",
         "date_screening": "Frame eligibility uses reference-listed dates. Unknown dates are retained for live screening. Reference/live disagreements are recorded; games absent from this snapshot cannot be sampled.",
     }
-    save_json(output / "catalog_observed.json.gz", {"candidates": list(observed.values())})
+    save_json(root / "archive/local_runs/catalog_observed.json.gz", {"candidates": list(observed.values())})
     save_json(frame_path, frame)
     with (output / "sampling_frame.csv").open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(pool[0]))
@@ -314,7 +205,8 @@ def build_frame(data_dir: str | Path = "data", *, offline: bool = False) -> dict
 
 
 def collect_study(data_dir: str | Path = "data", *, target: int = 1000,
-                  seed: int = 386, offline: bool = False, prepare: bool = True) -> dict:
+                  seed: int = 386, offline: bool = False, prepare: bool = True,
+                  verbose: bool = False) -> dict:
     """Collect eligible games in a frozen, individual-ID random order.
 
     Failed sources never become zeros. Metadata failures stay in the audit;
@@ -322,7 +214,7 @@ def collect_study(data_dir: str | Path = "data", *, target: int = 1000,
     failure rates must be reported before making population generalizations.
     """
     root = Path(data_dir)
-    output = root / "study"
+    output = root / "supporting"
     frame = load_json(output / "sampling_frame.json")
     if not frame.get("complete"):
         raise AcquisitionError("A complete frame is required before sampling")
@@ -383,7 +275,7 @@ def collect_study(data_dir: str | Path = "data", *, target: int = 1000,
             "source_collection_windows": source_windows,
             "validation": validation, "audit": audit,
             "limitations": [
-                "Frame covers searchable Indie-tagged games, not all independent developers or delisted games.",
+                "Frame covers Indie-labeled games in the pinned reference catalog, not all independent developers or delisted games.",
                 "Eligibility and source failures can affect the realized sample; see the complete audit.",
                 "Ownership is an uncertain potentially stale range, not sales. Zero playtime can mean insufficient data.",
                 "Every returned tag is preserved, but provider coverage is not guaranteed exhaustive.",
@@ -396,7 +288,8 @@ def collect_study(data_dir: str | Path = "data", *, target: int = 1000,
                 write_tables(output, games, tags, prefix="study")
             report_name = (("study_validation_offline.json" if offline else "study_validation.json") if prepare
                            else ("acquisition_check.json" if offline else "study_collection.json"))
-            save_json(output / report_name, report)
+            report_folder = root / "archive/local_runs" if offline else output
+            save_json(report_folder / report_name, report)
         return report
 
     for rank, candidate in enumerate(candidates, 1):
@@ -468,7 +361,8 @@ def collect_study(data_dir: str | Path = "data", *, target: int = 1000,
             games.append(game)
             tags.extend(game_tags)
             event.update(status="retained", quality_flags=game["quality_flags"])
-            print(f"Study {len(games)}/{target}; screened={rank}; appid={appid}; reviews={game['review_total']}; tags={len(game_tags)}", flush=True)
+            if verbose and (len(games) % 100 == 0 or len(games) >= target):
+                print(f"Prepared {len(games)}/{target} games; screened {rank} candidates", flush=True)
         audit.append(event)
         if len(games) % 10 == 0 or len(games) >= target:
             checkpoint()
@@ -480,23 +374,26 @@ def collect_study(data_dir: str | Path = "data", *, target: int = 1000,
     return report
 
 
-def main():
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--stage", choices=["frame", "collect", "all"], default="all")
-    parser.add_argument("--data-dir", default="data")
-    parser.add_argument("--target", type=int, default=1000)
-    parser.add_argument("--seed", type=int, default=386)
-    parser.add_argument("--offline", action="store_true")
-    parser.add_argument("--acquire-only", action="store_true", help="Collect/screen responses without writing prepared tables")
-    args = parser.parse_args()
-    if args.stage in {"frame", "all"}:
-        build_frame(args.data_dir, offline=args.offline)
-    if args.stage in {"collect", "all"}:
-        report = collect_study(args.data_dir, target=args.target, seed=args.seed, offline=args.offline, prepare=not args.acquire_only)
-        print(json.dumps({k: report[k] for k in ("attempted", "retained", "collection_complete", "complete_four_source_records", "validation")}, indent=2))
+
+def acquire_data(data_dir: str | Path = "data", *, offline: bool = True,
+                 target: int = 1000, seed: int = 386) -> dict:
+    """Check/collect the frozen sample without writing the final analysis CSVs.
+
+    Offline is the default. Returns the collection audit and validation counts.
+    Existing frame and order files prevent accidental changes to the sample.
+    """
+    build_frame(data_dir, offline=offline)
+    return collect_study(data_dir, target=target, seed=seed, offline=offline, prepare=False)
 
 
-if __name__ == "__main__":
-    main()
+def prepare_analysis_data(data_dir: str | Path = "data", *, target: int = 1000,
+                          seed: int = 386) -> dict:
+    """Rebuild the original tables and final classroom data with no network.
+
+    Returns the content-screening summary. Writes the final games, tags, and
+    dictionary under data/final; audits and original tables stay in supporting.
+    """
+    report = collect_study(data_dir, target=target, seed=seed, offline=True, prepare=True)
+    if report["network_requests"] or report["validation"]["errors"]:
+        raise AcquisitionError("Offline preparation failed validation")
+    return prepare_safe_tables(data_dir)

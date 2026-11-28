@@ -1,26 +1,11 @@
-"""Tools for the STAT386 indie-game project."""
+"""Public functions for acquiring and preparing the Steam project data."""
 
-from importlib import import_module
+from .acquire import SteamClient
+from .clean import clean_game, parse_owner_range, parse_release_date, prepare_safe_tables, validate_tables
+from .pipeline import acquire_data, prepare_analysis_data, build_frame, collect_study, bundle_snapshots
 
-from .clean import clean_game, parse_owner_range, parse_release_date, validate_tables
-
-__all__ = ["SteamClient", "run_pilot", "build_frame", "collect_study", "bundle_snapshots",
-           "clean_game", "parse_owner_range", "parse_release_date", "validate_tables"]
-
-
-def __getattr__(name):
-    """Expose collection tools without preloading modules used by ``python -m``."""
-    modules = {"SteamClient": "acquire", "run_pilot": "acquire",
-               "build_frame": "study", "collect_study": "study", "bundle_snapshots": "study"}
-    if name not in modules:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    value = getattr(import_module(f".{modules[name]}", __name__), name)
-    globals()[name] = value
-    return value
-
-
-def main() -> None:
-    """Run the acquisition command without importing it during package startup."""
-    from .acquire import main as acquire_main
-
-    acquire_main()
+__all__ = [
+    "acquire_data", "prepare_analysis_data", "SteamClient",
+    "clean_game", "parse_owner_range", "parse_release_date", "validate_tables",
+    "prepare_safe_tables", "build_frame", "collect_study", "bundle_snapshots",
+]

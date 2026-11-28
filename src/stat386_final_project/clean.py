@@ -1,4 +1,4 @@
-"""Pure cleaning functions shared by acquisition, notebooks, and the future app."""
+"""Prepare game/tag tables and export the content-screened analysis dataset."""
 
 from __future__ import annotations
 
@@ -8,6 +8,130 @@ from datetime import datetime
 import json
 from pathlib import Path
 import re
+
+
+# Conservative classroom policy: includes general mature content and graphic
+# violence, as well as sexual-content descriptors. Never infer safety from age.
+SFW_BLOCKED_DESCRIPTORS = frozenset({1, 2, 3, 4, 5})
+SFW_BLOCKED_TAGS = frozenset({
+    "sexual content", "nudity", "hentai", "nsfw", "adult only", "mature",
+    "gore", "violent", "erotic", "erotica", "sexual themes",
+})
+SFW_TITLE_PATTERN = re.compile(
+    r"\b(?:sex|sexy|sexual|hentai|porn\w*|nude|nudity|naked|nsfw|lewd|erotic\w*|"
+    r"fuck\w*|shit\w*|bitch\w*|slut\w*)\b", re.I)
+
+
+def screen_content(store: dict | None, tags: list[str]) -> tuple[str, list[str]]:
+    """Return include/exclude/review using metadata, tags, and title text.
+
+    This is a reproducible presentation policy, not a rating or certification.
+    Missing or malformed descriptors and missing tags are held out for review.
+    """
+    reasons = []
+    if not isinstance(store, dict):
+        return "review", ["metadata_unavailable"]
+    descriptors = store.get("content_descriptors")
+    ids = descriptors.get("ids") if isinstance(descriptors, dict) else None
+    valid_ids = isinstance(ids, list) and all(type(i) is int for i in ids)
+    if valid_ids and SFW_BLOCKED_DESCRIPTORS.intersection(ids):
+        reasons.append("store_mature_descriptor")
+    if SFW_BLOCKED_TAGS.intersection(t.strip().casefold() for t in tags):
+        reasons.append("restricted_tag")
+    if SFW_TITLE_PATTERN.search(store.get("name") or ""):
+        reasons.append("restricted_title")
+    if reasons:
+        return "exclude", reasons
+    if not valid_ids or not tags or any(i not in SFW_BLOCKED_DESCRIPTORS for i in ids):
+        return "review", ["content_evidence_incomplete"]
+    return "include", []
+
+
+def prepare_safe_tables(data_dir: str | Path = "data") -> dict:
+    """Screen the frozen study offline and retain descriptive game information.
+
+    Original study tables and snapshots remain unchanged. Audit rows contain
+    IDs and reason codes only; excluded names/tags are never printed.
+    """
+    from .acquire import SteamClient, AcquisitionError, save_json
+    root = Path(data_dir)
+    def read(name):
+        with (root / "supporting" / name).open(encoding="utf-8", newline="") as stream:
+            return list(csv.DictReader(stream))
+    games, tags = read("study_games.csv"), read("study_game_tags.csv")
+    by_id = {}
+    for tag in tags:
+        by_id.setdefault(tag["appid"], []).append(tag["tag"])
+    client = SteamClient(root / "raw", offline=True)
+    audit, included = [], set()
+    try:
+        for game in games:
+            appid = int(game["appid"])
+            try:
+                snapshot = client.fetch_store_details(appid)
+                store = snapshot.payload[str(appid)]["data"]
+                collected_at = snapshot.collected_at
+            except AcquisitionError:
+                store, collected_at = None, None
+            decision, reasons = screen_content(store, by_id.get(str(appid), []))
+            audit.append({"appid": appid, "decision": decision,
+                          "reason_codes": json.dumps(reasons), "store_collected_at": collected_at})
+            if decision == "include":
+                included.add(str(appid))
+    finally:
+        client.close()
+    safe_games = [{**g, "steam_store_url": f"https://store.steampowered.com/app/{g['appid']}/"}
+                  for g in games if g["appid"] in included]
+    safe_tags = [t for t in tags if t["appid"] in included]
+    destination = root / "final"
+    destination.mkdir(parents=True, exist_ok=True)
+    supporting = root / "supporting"
+    # Final tables are separate from the audit of how we selected them.
+    # Put the most useful identification/context columns first, without dropping
+    # the measurement, source, and quality columns needed for analysis.
+    context_fields = ["appid", "name", "steam_store_url", "release_date", "release_date_raw",
+                      "developers", "publishers", "genres", "base_price_usd",
+                      "current_price_usd", "currency"]
+    game_fields = [k for k in context_fields if k == "steam_store_url" or k in games[0]]
+    game_fields += [k for k in games[0] if k not in game_fields]
+    tag_fields = list(tags[0]) if tags else ["appid", "tag", "votes", "tag_id", "count_kind", "source", "collected_at"]
+    for path, rows, fields in (
+        (destination / "games.csv", safe_games, game_fields),
+        (destination / "game_tags.csv", safe_tags, tag_fields),
+        (supporting / "content_audit.csv", audit, list(audit[0])),
+    ):
+        with path.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(rows)
+    summary = {"policy_version": 1, "input_games": len(games), "included_games": len(safe_games),
+               "tag_rows": len(safe_tags), "decision_counts": dict(Counter(a["decision"] for a in audit)),
+               "reason_counts": dict(Counter(r for a in audit for r in json.loads(a["reason_codes"]))),
+               "blocked_descriptor_ids": sorted(SFW_BLOCKED_DESCRIPTORS),
+               "names_anonymized": False, "network_requests": client.requests,
+               "scope": "Content-screened subset of the original sample; no replacement games.",
+               "limitation": "Automated metadata screening is not a guarantee of suitability. Original research inputs may contain mature labels; use only analysis exports for presentation."}
+    save_json(supporting / "content_summary.json", summary)
+    # Carry the original definitions forward, but describe the exported columns.
+    original_dictionary = json.loads((supporting / "data_dictionary.json").read_text(encoding="utf-8"))
+    definitions = dict(original_dictionary["fields"])
+    definitions["name"] = "Steam Store game title recorded at the original collection time"
+    definitions["steam_store_url"] = "Store-page link derived from appid; not a separate API observation"
+    for source in ("store", "steamspy", "reviews", "players"):
+        definitions[f"{source}_status"] = "ok or unavailable; a failed request is not a zero measurement"
+        definitions[f"{source}_collected_at"] = "Original source collection timestamp, including UTC offset"
+    columns = set(game_fields + tag_fields)
+    dictionary = {
+        "unit_of_observation": {"games.csv": "one content-screened game (appid)",
+                                "game_tags.csv": "one returned tag per included game (appid, tag)"},
+        "encoding": original_dictionary["encoding"],
+        "columns_by_file": {"games.csv": game_fields, "game_tags.csv": tag_fields},
+        "fields": {key: value for key, value in definitions.items() if key in columns},
+        "preparation": "Content-screened subset of the original 1,000-game study; all returned tags kept; original game titles, developers, publishers, and release dates retained. Store links are derived from appid.",
+        "screening_audit": "../supporting/content_audit.csv",
+    }
+    save_json(destination / "data_dictionary.json", dictionary)
+    return summary
 
 
 def nonnegative_int(value):
@@ -47,7 +171,7 @@ def clean_game(appid: int, snapshots: dict, candidate: dict,
                *, require_indie: bool = False) -> tuple[dict, list[dict], str | None]:
     """Flatten one app-ID join and all its tags; return an eligibility reason.
 
-    ``require_indie=False`` permits cheap metadata screening before other calls.
+    ``require_indie=False`` permits preliminary metadata screening before other calls.
     Source timestamps remain separate. Playtime zeros are preserved but flagged
     as uncertain; unavailable source responses remain missing.
     """
