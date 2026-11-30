@@ -16,6 +16,12 @@ import numpy as np
 # Columns stored as JSON arrays, e.g. '["Indie", "RPG"]'.
 LIST_COLUMNS = ["developers", "publishers", "genres", "quality_flags"]
 
+# SteamSpy and the Steam Store spell some tags differently. Store spellings
+# are mapped to SteamSpy's so each tag is counted once.
+TAG_SPELLINGS = {"Roguelite": "Rogue-lite", "Roguelike": "Rogue-like",
+                 "Puzzle Platformer": "Puzzle-Platformer", "Base Building": "Base-Building",
+                 "Mouse Only": "Mouse only", "eSports": "e-sports"}
+
 # Yes/no columns. Some can be blank (unknown), so they use pandas'
 # nullable "boolean" type, which allows True, False, or <NA>.
 BOOLEAN_COLUMNS = ["is_free", "release_date_parse_failed",
@@ -65,6 +71,7 @@ def load_final_data(data_dir: str | Path = "data") -> tuple[pd.DataFrame, pd.Dat
 
     # Defensive check: every tag row should belong to a game in the table.
     tags = tags[tags["appid"].isin(games["appid"])].reset_index(drop=True)
+    tags["tag"] = tags["tag"].replace(TAG_SPELLINGS)
     return games, tags
 
 def wilson_lower_bound(positive, total, z: float = 1.96) -> pd.Series:
@@ -189,3 +196,72 @@ def tag_matrix(games: pd.DataFrame, tags: pd.DataFrame, min_games: int = 30) -> 
 
     matrix.columns.name = None
     return matrix
+
+def tag_summary(games: pd.DataFrame, tags: pd.DataFrame, min_games: int = 30) -> pd.DataFrame:
+    """Compare games with each common tag against games without it.
+
+    Parameters
+    ----------
+    games : DataFrame
+        Game table from ``load_final_data``. Review features are added
+        automatically if ``add_review_features`` has not been run.
+    tags : DataFrame
+        Tag table from ``load_final_data``.
+    min_games : int, default 30
+        Only tags on at least this many games are summarized.
+
+    Returns
+    -------
+    DataFrame
+        One row per tag, sorted from most to least reviewed relative to
+        games without the tag. Columns:
+        n_games          games with the tag
+        median_reviews   median review count among those games
+        p75_reviews      75th percentile of review count (the upper end
+                         without depending on one breakout hit)
+        pct_10_reviews   share of those games with 10 or more reviews
+        median_wilson    median Wilson score (games with reviews only)
+        median_price     median undiscounted price, to spot price effects
+        log_review_diff  median log reviews with the tag minus without it
+        review_ratio     exp(log_review_diff): 2.0 means tagged games
+                         typically get about twice the reviews
+        pct_store_tags   share of those games whose tags came from the
+                         Steam Store fallback rather than SteamSpy
+        top_game         the most-reviewed game with the tag
+
+    Notes
+    -----
+    This is a descriptive, unadjusted comparison. It does not account for
+    release age, price, or tag source, all of which are associated with
+    review counts. Games with Store-fallback tags have far fewer reviews
+    (median 1 vs 11), so a tag with a high pct_store_tags can look less
+    popular partly because of where its data came from. Use regression
+    models for adjusted comparisons. Associations, not causes.
+    """
+    if "log_reviews" not in games.columns:
+        games = add_review_features(games)
+    matrix = tag_matrix(games, tags, min_games)
+    by_game = games.set_index("appid").loc[matrix.index]
+
+    rows = []
+    for tag in matrix.columns:
+        # Boolean masks: games with the tag, and games known not to have it.
+        has = matrix[tag].eq(1).fillna(False).to_numpy(dtype=bool)
+        lacks = matrix[tag].eq(0).fillna(False).to_numpy(dtype=bool)
+        with_tag, without_tag = by_game[has], by_game[lacks]
+
+        log_diff = with_tag["log_reviews"].median() - without_tag["log_reviews"].median()
+        rows.append({
+            "tag": tag,
+            "n_games": int(has.sum()),
+            "median_reviews": with_tag["review_total"].median(),
+            "p75_reviews": with_tag["review_total"].quantile(0.75),
+            "pct_10_reviews": with_tag["has_10_reviews"].mean(),
+            "median_wilson": with_tag["wilson_score"].median(),
+            "median_price": with_tag["base_price_usd"].median(),
+            "log_review_diff": log_diff,
+            "review_ratio": np.exp(log_diff),
+            "pct_store_tags": (with_tag["tag_source"] == "steam_store").mean(),
+            "top_game": with_tag.loc[with_tag["review_total"].idxmax(), "name"],
+        })
+    return pd.DataFrame(rows).sort_values("log_review_diff", ascending=False).reset_index(drop=True)
