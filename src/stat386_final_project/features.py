@@ -140,3 +140,52 @@ def add_review_features(games: pd.DataFrame) -> pd.DataFrame:
     games["wilson_score"] = wilson_lower_bound(games["review_positive"], games["review_total"])
     games["has_10_reviews"] = games["review_total"] >= 10
     return games
+
+def tag_matrix(games: pd.DataFrame, tags: pd.DataFrame, min_games: int = 30) -> pd.DataFrame:
+    """Reshape the tag table into one row per game and one 0/1 column per tag.
+
+    Parameters
+    ----------
+    games : DataFrame
+        Game table from ``load_final_data``; sets which games appear and in
+        what order.
+    tags : DataFrame
+        Tag table from ``load_final_data`` (one row per game-tag pair).
+    min_games : int, default 30
+        Keep only tags that appear on at least this many games. Rare tags
+        are dropped because a comparison based on a handful of games is
+        mostly noise.
+
+    Returns
+    -------
+    DataFrame
+        Indexed by ``appid``, one column per common tag (most common first).
+        1 means the game has the tag, 0 means it does not. A game with no
+        tag data at all gets <NA> in every column rather than 0s.
+
+    Notes
+    -----
+    Only tag presence is used. Tag vote counts are ignored because
+    SteamSpy votes and Store tag counts are not on the same scale.
+    """
+    # 1. Count how many distinct games carry each tag; keep the common ones.
+    counts = tags.groupby("tag")["appid"].nunique()
+    common_tags = counts[counts >= min_games].sort_values(ascending=False).index
+    common = tags[tags["tag"].isin(common_tags)]
+
+    # 2. Cross-tabulate: rows = games, columns = tags, cells = count of pairs.
+    #    clip(upper=1) turns any accidental duplicate into a plain 1.
+    matrix = pd.crosstab(common["appid"], common["tag"]).clip(upper=1)
+
+    # 3. Line rows up with the games table. Games with only rare tags would
+    #    be missing from the crosstab, so they are added back as all 0s.
+    matrix = matrix.reindex(index=games["appid"], columns=common_tags, fill_value=0)
+
+    # 4. A game with no tag rows at all is unknown, not "has none of these tags".
+    #    "Int8" is pandas' nullable integer type, so it can hold <NA>.
+    matrix = matrix.astype("Int8")
+    has_tags = matrix.index.isin(tags["appid"])
+    matrix.loc[~has_tags] = pd.NA
+
+    matrix.columns.name = None
+    return matrix
