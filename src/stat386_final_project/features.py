@@ -118,7 +118,9 @@ def wilson_lower_bound(positive, total, z: float = 1.96) -> pd.Series:
     center = p_hat + z**2 / (2*n)
     margin = z * np.sqrt(p_hat*(1 - p_hat) / n + z**2 / (4*n**2))
     denominator = 1 + z**2 / n
-    return (center - margin) / denominator
+    # Floating-point rounding can leave tiny values like -2e-17 where the true
+    # answer is exactly 0 (e.g. 0 positive out of 10), so keep results in [0, 1].
+    return ((center - margin) / denominator).clip(lower=0, upper=1)
 
 def add_review_features(games: pd.DataFrame) -> pd.DataFrame:
     """Add the review-based variables used in the analysis.
@@ -178,7 +180,9 @@ def tag_matrix(games: pd.DataFrame, tags: pd.DataFrame, min_games: int = 30) -> 
     # 1. Count how many distinct games carry each tag; keep the common ones.
     counts = tags.groupby("tag")["appid"].nunique()
     common_tags = counts[counts >= min_games].sort_values(ascending=False).index
-    common = tags[tags["tag"].isin(common_tags)]
+    # reset_index avoids errors if the caller's table has repeated row labels,
+    # e.g. after combining two tag tables with pd.concat.
+    common = tags[tags["tag"].isin(common_tags)].reset_index(drop=True)
 
     # 2. Cross-tabulate: rows = games, columns = tags, cells = count of pairs.
     #    clip(upper=1) turns any accidental duplicate into a plain 1.
@@ -237,6 +241,9 @@ def tag_summary(games: pd.DataFrame, tags: pd.DataFrame, min_games: int = 30) ->
     (median 1 vs 11), so a tag with a high pct_store_tags can look less
     popular partly because of where its data came from. Use regression
     models for adjusted comparisons. Associations, not causes.
+
+    A tag carried by every game with tag data has no comparison group, so
+    its log_review_diff and review_ratio are NaN; such tags sort last.
     """
     if "log_reviews" not in games.columns:
         games = add_review_features(games)
