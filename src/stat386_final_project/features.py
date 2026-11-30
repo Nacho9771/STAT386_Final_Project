@@ -112,3 +112,31 @@ def wilson_lower_bound(positive, total, z: float = 1.96) -> pd.Series:
     margin = z * np.sqrt(p_hat*(1 - p_hat) / n + z**2 / (4*n**2))
     denominator = 1 + z**2 / n
     return (center - margin) / denominator
+
+def add_review_features(games: pd.DataFrame) -> pd.DataFrame:
+    """Add the review-based variables used in the analysis.
+
+    Parameters
+    ----------
+    games : DataFrame
+        Game table from ``load_final_data``; needs ``review_total`` and
+        ``review_positive``.
+
+    Returns
+    -------
+    DataFrame
+        A copy of ``games`` with three new columns:
+        ``log_reviews`` (log(1 + review_total), our main popularity measure),
+        ``wilson_score`` (sample-size-adjusted review quality), and
+        ``has_10_reviews`` (True when a game has at least 10 reviews).
+
+    Notes
+    -----
+    log(1 + x) is used instead of log(x) because 0 reviews would make
+    log(x) undefined. The input table is not modified.
+    """
+    games = games.copy()
+    games["log_reviews"] = np.log1p(games["review_total"])
+    games["wilson_score"] = wilson_lower_bound(games["review_positive"], games["review_total"])
+    games["has_10_reviews"] = games["review_total"] >= 10
+    return games
