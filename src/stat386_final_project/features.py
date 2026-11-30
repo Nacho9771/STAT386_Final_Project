@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 import pandas as pd
+import numpy as np
 
 # Columns stored as JSON arrays, e.g. '["Indie", "RPG"]'.
 LIST_COLUMNS = ["developers", "publishers", "genres", "quality_flags"]
@@ -65,3 +66,49 @@ def load_final_data(data_dir: str | Path = "data") -> tuple[pd.DataFrame, pd.Dat
     # Defensive check: every tag row should belong to a game in the table.
     tags = tags[tags["appid"].isin(games["appid"])].reset_index(drop=True)
     return games, tags
+
+def wilson_lower_bound(positive, total, z: float = 1.96) -> pd.Series:
+    """Score each game's reviews conservatively, accounting for sample size.
+
+    The raw positive fraction (positive / total) overrates games with few
+    reviews: a game with 1 positive review out of 1 scores 100%, higher than
+    a game with 900 out of 1,000. The Wilson lower bound fixes this by
+    reporting the low end of a confidence interval for the true positive
+    fraction. With many reviews the interval is narrow and the bound stays
+    close to the raw fraction; with few reviews it is wide and the bound is
+    pulled down. Games are only credited with the quality their sample size
+    can support.
+
+    Parameters
+    ----------
+    positive : number, list, or Series
+        Count of positive reviews for each game.
+    total : number, list, or Series
+        Count of all reviews for each game (positive + negative).
+    z : float, default 1.96
+        Standard normal critical value; 1.96 gives a 95% confidence interval.
+
+    Returns
+    -------
+    Series
+        The lower bound for each game, between 0 and 1.
+
+    Notes
+    -----
+    Games with zero reviews return NaN, not 0: their quality is unknown,
+    not bad. Zeros are replaced with NaN before any arithmetic, so the
+    missing value carries through the formula instead of causing a
+    divide-by-zero error.
+
+    Examples
+    --------
+    >>> wilson_lower_bound([3, 900, 0], [3, 1000, 0]).round(3).tolist()
+    [0.438, 0.88, nan]
+    """
+    # Treat 0 reviews as missing so the formula returns NaN instead of dividing by zero.
+    n = pd.Series(total, dtype="float64").replace(0, np.nan)
+    p_hat = positive / n
+    center = p_hat + z**2 / (2*n)
+    margin = z * np.sqrt(p_hat*(1 - p_hat) / n + z**2 / (4*n**2))
+    denominator = 1 + z**2 / n
+    return (center - margin) / denominator
