@@ -1,0 +1,217 @@
+---
+title: "Final Project Progress Update"
+author: "Brock Steenblik, Andrew Givens, & Connor Gordon"
+format: pdf
+editor: visual
+---
+
+# Final Project Progress Update
+
+[https://github.com/Nacho9771/STAT386_Final_Project](#0){.uri}
+
+December 4, 2026\
+By Andrew Givens, Brock Steenblik, and Connor Gordon
+
+------------------------------------------------------------------------
+
+### Introduction
+
+Our project looks at what characteristics are associated with indie game popularity on Steam. We started by asking how review scores, prices, and genres relate to popularity, and later focused more on community tags. We also wanted to compare player counts after a game's peak, but obtaining enough historical data without having to pay for the rights to an API proved more difficult than we expected.
+
+Thus, our current focus is this:
+
+> Among paid, content-screened Indie games released on Steam from 2020–2025, how are community tags associated with review-based popularity and popularity of game ownership, accounting for release age and price?
+
+We have basically finished our data acquisition and cleaning (though we may add some more data in the future to round out our analysis), with 741 current games ready for our main analysis. There is still work to do on the EDA, dashboard, and final report, but we have a much better idea of what our data can actually tell us and now have a clearer path toward the finish line.
+
+------------------------------------------------------------------------
+
+### History of the Project
+
+*Note: This details the history of the project - we answer the specific questions for the project update after giving some context, so read only if you are interested in what has occurred with the data.*
+
+**Starting with SteamSpy and Steam's APIs**
+
+Our proposal used SteamSpy's estimated ownership ranges as the main popularity measure, and we listed using review counts as a backup just in case that wasn't available. The first step was to test whether we could get the information we needed!
+
+- **SteamSpy API:** Some of the data in the initial requests, like Indie tags and genre listings, sadly returned empty objects during our tests, so obtaining the data proved to be a little more difficult. However, individual game-detail requests worked, and gave us ownership ranges, tags when available, and playtime estimates. We also tested a bulk catalog page, but decided against using it to choose games because it was sorted by ownership, which would favor games that were already popular years before, thus skewing the data heavily.
+- **Steam review API:** The older review endpoint returned HTML when we expected JSON, which was a fairly easy fix because there was a documented endpoint, `IUserReviewsService/GetAppReviews/v1/`, that returned the review summaries we needed.
+- **Steam Store metadata API:** This gave us release dates, prices, product types, and other information to verify whether a game belonged in our sample or not.
+
+**Testing the collection on a smaller sample**
+
+At first we wanted to start of small to see if our acquisition would actually work. So, we used five seeded Steam Store search pages and collected 250 candidate game IDs. After checking 48 of these candidates, we had 25 eligible games, 351 game tag rows, and 147 different tags in total.
+
+This helped us check the API responses, joins, and cleaning code before attempting a larger collection. However, the games' release dates were clustered, so our pilot was not a good sample for answering our question and we had to restart the acquisition process (though it verified that our code worked).
+
+**Finding a better way to choose games**
+
+We next tried going through the full Steam Store search results. Responses were capped at 100 games, and the release-date ordering did not work as expected. After adjusting the pagination, the crawl reached about 3,000 game IDs before returning HTTP 429, meaning too many requests. We stopped after limited retries and kept the attempt for context, but did not use that incomplete list to choose the final sample because it was way too dirty and too small of a count of actual usable data.
+
+Instead, enter a new source for data to find valid game IDs: "Fronkon Games Steam reference catalog." This catalog includes games from many developers across Steam, not just Fronkon Games. We used it to choose valid candidates, then collected our measurements from Steam and SteamSpy ourselves so that our data scraping was more concentrated and required a lot less polling.
+
+The reference file also had a broken column header, which we corrected in code before reading the records. From this catalog, we identified 47,515 Indie candidates, shuffled their IDs using seed 386, and checked eligibility in that saved order to make the acquisition as random as we could. This solved the earlier page clustering problem without choosing games based on their popularity.
+
+**Completing the main collection**
+
+We initially finished checking 1,255 candidates and retained 1,000 eligible paid games for our analysis. We excluded free-to-play games, games outside our release-date range, games with unknown prices, and six particular candidates that had unavailable Store metadata. Some otherwise eligible games still had no tags from our SteamSpy API. To fill those gaps, we parsed the community-tag JSON from Steam Store pages, which gave us tags for another 259 games! Any tags we still could not obtain were left unknown just to maintain consistency in our method.
+
+There were also a few coding problems along the way. Non-English titles caused console encoding errors, and an app ID containing the digits 429 was once mistaken in our verification code for a HTTP 429 rate limit error (haha). We corrected the encoding and changed the code to check actual HTTP statuses. Saving responses let us resume collection instead of starting over.
+
+**Trying to obtain historical player counts through other means**
+
+Another idea was to compare activity one, two, three, six, and twelve months after a game's player peak. Sadly, this effort was less fruitful than we hoped.
+
+- **Steam Current Player API:** We could obtain the number of people online at the time of the request, but did not provide historical daily player counts.
+- **SteamSpy API:** Its reported previous-day player peak was useful context, but also did not give us complete full history either - this took a screenshot on each day at a specific time, not capturing all of the players logging in that day.
+- **Steam Charts:** We could scrape monthly averages and peaks for some games which gave us hope at first. Many other pages returned HTTP 500 even while some 'known to be working' pages loaded successfully. We tried to improve the data collection methods, spaced requests out, saved failures, and checked working pages during collection, but these changes did not fix the missing coverage.
+
+We eventually attempted all 1,000 original games which took a while, taking about 10 seconds per game. Steam Charts supplied 2,437 monthly observations for 93 games, 80 pages had no completed monthly rows, and the vast majority (827) returned HTTP 500. Only 59 of our final 741 games had monthly history, which was pretty defeating.
+
+The missing data were also uneven: popular games were much more likely to have history. That made it hard to use this subset to answer a question about our whole sample. These counts measure simultaneous players, not the number of different people who played each day, and they cannot show whether the same players returned.
+
+Here's a lit of other alternatives we tried to exploit, with each respective reason as to why it wouldn't work:
+
+- **SteamDB:** Restrictions ruled out the proposed scraping in its terms of service
+
+- **SteamWebAPI:** Historical dataset unavailable due to a paywall
+
+- **Gamalytic:** Historical dataset unavailable due to a paywall
+
+- **The Game Census:** Did not match our full sample and time period
+
+- **Mendeley Archive:** Did not match our full sample and time period
+
+Because of this, we pivoted our analysis toward game popularity being the main metric of success.
+
+**Cleaning up the project**
+
+Collecting all of these responses left thousands of loose files, so we put the shareable snapshots into one compressed folder called `/archive` and updated the code to read directly from it. That way, if we ever needed to reproduce any of our content, we could do it locally on our computers. This archive will not be part of our final project.
+
+We separated acquisition and cleaning into two notebooks and created a cheatsheet so that we could all find the final files easily. Finally, we added a screening for bad content in our dataset and restored game names and other descriptive fields in the included records.
+
+------------------------------------------------------------------------
+
+### Python Package
+
+The completed acquisition and preparation code is in the folder `src/stat386_final_project/`. The package is ready to be installed and imported by anyone! Earlier checks also installed it in a fresh environment and rebuilt the saved tables without contacting the APIs. The `.ipynb` files we created use the packages so we did not need to have separate cleaning code.
+
+Here are the separate reproducible functions we currently have with their respective features:
+
+- **`acquire.py`:** Requests source data, spaces out requests, saves responses, and reads saved responses from the archive.
+- **`pipeline.py`:** Builds the candidate list, saves the random selection order, and runs collection. Functions include `build_frame()`, `collect_study()`, and `acquire_data()`!
+- **`clean.py`:** Standardizes dates, prices, and ownership ranges, checks joins and duplicates, and applies the classroom screen. Functions include `parse_release_date()`, `parse_owner_range()`, `validate_tables()`, and `prepare_safe_tables()`.
+- **`prepare_analysis_data()`:** Connects the preparation steps and writes the final analysis files.
+
+Andrew has also added `features.py` and `viz.py` on a separate branch in Github currently waiting under pull request #2. These include functions for loading analysis data, calculating Wilson scores, creating tag comparisons, and producing figures.
+
+Our remaining package work is to review and combine the additions, test the updated dependencies, and make sure the analysis and app use the same functions. We also need to determine the new tag comparisons default to tags found on at least 30 games. We want to make sure rare tags are still represented while figuring out if they are even valid tags in the first place.
+
+**Reproducing our data**
+
+IF someone wanted to reproduce our original data, they would use the following information:
+
+- **June 20, 2026:** This is the publication date of the reference catalog version used to build our candidate list
+- **November 21, 2026:** API collection date - each saved response also records its own collection time and records
+- **November 27, 2026:** Historical player collection date
+- **`data/supporting/sampling_frame.json`**: Offers the exact revision and file checksum records
+
+Below is how you reproduce the dataset; use Python 3.14 or later and run these commands from the root:
+
+``` powershell
+uv sync
+uv run python -m stat386_final_project acquire
+uv run python -m stat386_final_project clean
+```
+
+The default workflow, (the one that the current `.ipynb` files follow), uses `data/source/snapshots.zip` and the saved sampling and selection files in `data/supporting/`, but currently does not make new API requests. We are going to make it possible to pull from these API's again for users, even if that means there will be different prices, reviews, tags, and player counts. We plan to make it possible to reproduce our dataset, create a new one given different dates, and even poll for the current options with a working data pipeline on the streamlit app.
+
+------------------------------------------------------------------------
+
+### Data and Acquisition
+
+We have obtained the data needed for the narrowed game review-based question. There was unfortunately not an apparent way to obtain enough historical player data for the original full-sample peak comparisons.
+
+These are the sources used in the finished main collection, and what each respective source contributes to the data:
+
+- **Fronkon Games reference catalog**: Game IDs, listed release dates, and evidence that they are Indie games to be used for sampling
+
+- **Steam Store metadata API**: Game names, product types, release dates, USD prices, developers, publishers, genres, and content descriptions.
+
+- **SteamSpy API**: estimated ownership ranges, community tags, playtime estimates, and previous day concurrent player peak
+
+- **Steam review API** (`IUserReviewsService/GetAppReviews/v1/`): Positive, negative, and total review counts
+
+- **Steam current-player API** (`ISteamUserStats/GetNumberOfCurrentPlayers/v1/`): concurrent players at moment of collection (seemingly not too relevant for analysis)
+
+- **Steam Store pages:** Community tags (to fill in gaps left by SteamSpy)
+
+These our the final csv files:
+
+- **`data/final/games.csv`:** 741 games with each row signifying a game; includes names, developers, publishers, release dates, prices, ownership estimates, review counts, and available player measures
+- **`data/final/game_tags.csv`:** 11,688 game tag rows with 393 different tag labels; each game can (and usually) have several rows
+- **`data/final/data_dictionary.json`:** Definitions and units for the csv files
+
+We still have ownership information: `owners_lower` and `owners_upper` show the estimated interval, and `owners_raw` preserves the original range just in case we decide to use it. Our data also has positive and negative counts, total reviews, and the positive fraction in case we want to use it later. Zero-review games were left as zero because there is nothing to divide by.
+
+**Cleaning Summary**
+
+- Joined sources by Steam `appid`, checked duplicates, and kept the game and tag tables separate
+- Standardized release dates and calculated age using the original collection date
+- Converted prices from cents to USD and kept base and discounted prices separate
+- Kept genuine zeros separate from missing information and failed requests
+- Used consistent review filters: all languages, Steam purchases, both positive and negative reviews, with off-topic activity filtered
+- Screened mature content using Store descriptors, tags, and title terms; this removed 259 games alone without replacing them.
+- Kept source timestamps, the original 1,000-game tables, and the reasons for exclusions
+
+**Future of the Project**
+
+The analysis functions have been written on Andrew's branch and Brock has worked on EDA. Everyone has contributed to the quality of the data acquisition and planning.
+
+*Notes here about future of project analysis*
+
+We have already found a few important things. The final dataset contains 110 games with zero reviews which takes out about 1/6 of the total games. Games with SteamSpy tags have a median of 11 reviews, compared with 1 for games using Store fallback tags, which indicates an apparent tag difference might partly reflect which source supplied the tags. We also need to account for release age and price, show how many games are in each comparison, and avoid counting a game several times just because it has multiple tags. We have also manually filtered out some games, so our conclusions will need to be more limited and association based.
+
+**Possible addition: Competition**
+
+Another idea from our discussions was to look at competition. For example, are indie games with certain tags competing with a large number of similar games, or with very popular games that have the same tags?
+
+This is still an idea, and we have not collected an additional comparison dataset yet - it would require defining similar games and choosing a comparison group outside of our current Indie data, and then we could compare tag overlap and the number of similar releases. We would also need to distinguish games available at launch from games released later if we wanted to describe competition at launch.
+
+------------------------------------------------------------------------
+
+### Meetings and Planning Sessions
+
+**Follow-up discussions during acquisition and preparation**
+
+- What we discussed: Progress checks, feasilbility checks, and data cleaning steps needed to be made
+  - Changes: There were some choice games that were filtered out due to being immoral, as well as a cleaned repository so that the team was well informed of work that has been completed. Data documentation, a cheatsheet, and history of work was created.
+
+------------------------------------------------------------------------
+
+### Report progress and remaining work
+
+We have written the acquisition account, data dictionary, and team documentation. Therefore, we have material for the methods and limitations, but we will still need figures, interpretation, and a clear answer supported by our analysis for the final project submission.
+
+**Current group contributions**
+
+- **Connor**
+  - Worked on acquisition and data cleaning, source troubleshooting, historical player acquisition attempts, and content screening
+  - documentation on acquisition and cleaning
+- **Andrew**
+  - *additional analysis/report work*
+- **Brock**
+  - *additional analysis/report work*
+
+**Remaining work through December 16**
+
+- Review and integrate the analysis functions, finish EDA, and decide whether an adjusted model is useful for the narrowed question
+- Build and deploy the Streamlit app using the package, with useful filters and comparisons
+- Finish the GitHub Pages site, technical report, package documentation, and tutorial
+- Test the integrated project in a fresh environment, check the published links and app, and review results
+
+**Relevant links**
+
+- blahblahblah
+
+***Disclaimer:** We utilized AI to verify data acquisition and cleaning strategies. We also used ChatGPT to scan the internet for potential sources to be used. Checks included automated tests and reproducing tables from saved responses. We are responsible for reviewing the code and understanding the work we submit, and we have followed through with this responsibility.*
