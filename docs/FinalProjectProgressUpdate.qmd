@@ -7,7 +7,7 @@ editor: visual
 
 # Final Project Progress Update
 
-[https://github.com/Nacho9771/STAT386_Final_Project](#0){.uri}
+[Project Repository](https://github.com/Nacho9771/STAT386_Final_Project)
 
 December 4, 2026\
 By Andrew Givens, Brock Steenblik, and Connor Gordon
@@ -63,7 +63,7 @@ There were also a few coding problems along the way. Non-English titles caused c
 Another idea was to compare activity one, two, three, six, and twelve months after a game's player peak. Sadly, this effort was less fruitful than we hoped.
 
 - **Steam Current Player API:** We could obtain the number of people online at the time of the request, but did not provide historical daily player counts.
-- **SteamSpy API:** Its reported previous-day player peak was useful context, but also did not give us complete full history either - this took a screenshot on each day at a specific time, not capturing all of the players logging in that day.
+- **SteamSpy API:** Its reported previous-day player peak was useful context, but also did not give us complete full history either - a reported previous-day concurrent player peak cannot give us a historical series about total daily concurrent players.
 - **Steam Charts:** We could scrape monthly averages and peaks for some games which gave us hope at first. Many other pages returned HTTP 500 even while some 'known to be working' pages loaded successfully. We tried to improve the data collection methods, spaced requests out, saved failures, and checked working pages during collection, but these changes did not fix the missing coverage.
 
 We eventually attempted all 1,000 original games which took a while, taking about 10 seconds per game. Steam Charts supplied 2,437 monthly observations for 93 games, 80 pages had no completed monthly rows, and the vast majority (827) returned HTTP 500. Only 59 of our final 741 games had monthly history, which was pretty defeating.
@@ -74,9 +74,9 @@ Here's a list of other alternatives we tried to exploit, with each respective re
 
 - **SteamDB:** Restrictions ruled out the proposed scraping in its terms of service
 
-- **SteamWebAPI:** Historical dataset unavailable due to a paywall
+- **SteamWebAPI:** Historical dataset unavailable; access options investigated but could not obtain a suitable historical dataset given the project's budget.
 
-- **Gamalytic:** Historical dataset unavailable due to a paywall
+- **Gamalytic:** Historical dataset also unavailable; access options investigated but could not obtain a suitable historical datasset given the project's budget.
 
 - **The Game Census:** Did not match our full sample and time period
 
@@ -86,7 +86,7 @@ Because of this, we pivoted our analysis toward game popularity being the main m
 
 **Cleaning up the project**
 
-Collecting all of these responses left thousands of loose files, so we put the shareable snapshots into one compressed folder called `/archive` and updated the code to read directly from it. That way, if we ever needed to reproduce any of our content, we could do it locally on our computers. This archive will not be part of our final project.
+Collecting all of these responses left thousands of loose files, so we put the shareable snapshots into one compressed folder in `/data/source/snapshots.zip` and updated the code to read directly from it. That way, if we ever needed to reproduce any of our content, we could do it locally on our computers.
 
 We separated acquisition and cleaning into two notebooks and created a cheatsheet so that we could all find the final files easily. Finally, we added a screening for bad content in our dataset and restored game names and other descriptive fields in the included records.
 
@@ -103,13 +103,13 @@ Here are the separate reproducible functions we currently have with their respec
 - **`clean.py`:** Standardizes dates, prices, and ownership ranges, checks joins and duplicates, and applies the classroom screen. Functions include `parse_release_date()`, `parse_owner_range()`, `validate_tables()`, and `prepare_safe_tables()`.
 - **`prepare_analysis_data()`:** Connects the preparation steps and writes the final analysis files.
 
-Andrew has also added `features.py` and `viz.py` on a separate branch in Github currently waiting under pull request #2. These include functions for loading analysis data, calculating Wilson scores, creating tag comparisons, and producing figures.
+We have also added `features.py` and `viz.py` on a separate branch in Github that is merged onto the main. These include functions for loading analysis data, calculating Wilson scores, creating tag comparisons, and producing figures.
 
 Our remaining package work is to review and combine the additions, test the updated dependencies, and make sure the analysis and app use the same functions. We also need to determine the new tag comparisons default to tags found on at least 30 games. We want to make sure rare tags are still represented while figuring out if they are even valid tags in the first place.
 
 **Reproducing our data**
 
-IF someone wanted to reproduce our original data, they would use the following information:
+If someone wanted to reproduce our original data, they would use the following information:
 
 - **June 20, 2026:** This is the publication date of the reference catalog version used to build our candidate list
 - **November 21, 2026:** API collection date - each saved response also records its own collection time and records
@@ -152,7 +152,7 @@ These our the final csv files:
 - **`data/final/game_tags.csv`:** 11,688 game tag rows with 393 different tag labels; each game can (and usually) have several rows
 - **`data/final/data_dictionary.json`:** Definitions and units for the csv files
 
-We still have ownership information: `owners_lower` and `owners_upper` show the estimated interval, and `owners_raw` preserves the original range just in case we decide to use it. Our data also has positive and negative counts, total reviews, and the positive fraction in case we want to use it later. Zero-review games were left as zero because there is nothing to divide by.
+We still have ownership information: `owners_lower` and `owners_upper` show the estimated interval, and `owners_raw` preserves the original range for our later analysis. Our data also has positive and negative counts, total reviews, and the positive review fraction in case we want to use it later. Zero-review count games had positive review fraction as missing because there is nothing to divide by (0/0).
 
 **Cleaning Summary**
 
@@ -168,7 +168,7 @@ We still have ownership information: `owners_lower` and `owners_upper` show the 
 
 The analysis functions have been written on Andrew's branch and Brock has worked on EDA. Everyone has contributed to the quality of the data acquisition and planning.
 
-We have already found a few important things. The final dataset contains 110 games with zero reviews which takes out about 1/6 of the total games. Games with SteamSpy tags have a median of 11 reviews, compared with 1 for games using Store fallback tags, which indicates an apparent tag difference might partly reflect which source supplied the tags. We also need to account for release age and price, show how many games are in each comparison, and avoid counting a game several times just because it has multiple tags. We have also manually filtered out some games, so our conclusions will need to be more limited and association based.
+We have already found a few important things. The final dataset contains 110 games with zero reviews, which means 1/6 of the total games cannot give us a satisfaction percentage. Games with SteamSpy tags have a median of 11 reviews, compared with 1 for games using Store fallback tags, which indicates an apparent tag difference might partly reflect which source supplied the tags. We also need to account for release age and price, show how many games are in each comparison, and avoid counting a game several times just because it has multiple tags. We have also filtered out some games using automate content screening rules, so our conclusions will need to be more limited and association based.
 
 **Possible addition: Competition**
 
@@ -189,21 +189,19 @@ We have written the acquisition account, data dictionary, and team documentation
   - documentation on acquisition and cleaning
 - **Andrew**
   - Worked on project design and proposal, data cleaning, clarification of goals, and fixed issues with data acquisition
-  - Added reproducible analysis-ready data and consistent figures for the report and the Streamlit app through package functions, created tag normalization and tests
+  - Added reproducible analysis-ready data and plotting functions for consistent figures for the report and the Streamlit app, created tag normalization and tests
 - **Brock**
   - Worked on project plan, design, and proposal, data cleaning, and problematic data analysis and resolution
-  - Creating extensive EDA on the current dataset and project vision
-  - Documentation
+  - Create extensive EDA on the current dataset
+  - Documentation and refine project vision
 
 **Remaining work through December 16**
 
-- Review and integrate the analysis functions, finish EDA, and decide whether an adjusted model is useful for the narrowed question
-- Build and deploy the Streamlit app using the package, with useful filters and comparisons
-- Finish the GitHub Pages site, technical report, package documentation, and tutorial
-- Test the integrated project in a fresh environment, check the published links and app, and review results
+We do not currently have a Streamlit prototype or published project website. Analysis functions have been developed, but completed EDA figures and results are not available for this update. Therefore, our plan is to prioritize these next!
 
-**Relevant links**
-
-- blahblahblah
+- **Brock**: Review and integrate the analysis functions, finish EDA, and decide whether an adjusted model is useful for the narrowed question
+- **Brock/Connor:** Build and deploy the Streamlit app using the package, with useful filters and comparisons
+- **Connor**: Finish the GitHub Pages site, technical report, package documentation, and tutorial
+- **Andrew**: Test the integrated project in a fresh environment, check the published links and app, and review results
 
 ***Disclaimer:** We utilized AI to verify data acquisition and cleaning strategies. We also used ChatGPT to scan the internet for potential sources to be used. Checks included automated tests and reproducing tables from saved responses. We are responsible for reviewing the code and understanding the work we submit, and we have followed through with this responsibility.*
