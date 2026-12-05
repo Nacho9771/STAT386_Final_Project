@@ -70,7 +70,7 @@ We eventually attempted all 1,000 original games which took a while, taking abou
 
 The missing data were also uneven: popular games were much more likely to have history. That made it hard to use this subset to answer a question about our whole sample. These counts measure simultaneous players, not the number of different people who played each day, and they cannot show whether the same players returned.
 
-Here's a lit of other alternatives we tried to exploit, with each respective reason as to why it wouldn't work:
+Here's a list of other alternatives we tried to exploit, with each respective reason as to why it wouldn't work:
 
 - **SteamDB:** Restrictions ruled out the proposed scraping in its terms of service
 
@@ -168,8 +168,6 @@ We still have ownership information: `owners_lower` and `owners_upper` show the 
 
 The analysis functions have been written on Andrew's branch and Brock has worked on EDA. Everyone has contributed to the quality of the data acquisition and planning.
 
-*Notes here about future of project analysis*
-
 We have already found a few important things. The final dataset contains 110 games with zero reviews which takes out about 1/6 of the total games. Games with SteamSpy tags have a median of 11 reviews, compared with 1 for games using Store fallback tags, which indicates an apparent tag difference might partly reflect which source supplied the tags. We also need to account for release age and price, show how many games are in each comparison, and avoid counting a game several times just because it has multiple tags. We have also manually filtered out some games, so our conclusions will need to be more limited and association based.
 
 **Possible addition: Competition**
@@ -180,28 +178,22 @@ This is still an idea, and we have not collected an additional comparison datase
 
 ------------------------------------------------------------------------
 
-### Meetings and Planning Sessions
-
-**Follow-up discussions during acquisition and preparation**
-
-- What we discussed: Progress checks, feasilbility checks, and data cleaning steps needed to be made
-  - Changes: There were some choice games that were filtered out due to being immoral, as well as a cleaned repository so that the team was well informed of work that has been completed. Data documentation, a cheatsheet, and history of work was created.
-
-------------------------------------------------------------------------
-
 ### Report progress and remaining work
 
 We have written the acquisition account, data dictionary, and team documentation. Therefore, we have material for the methods and limitations, but we will still need figures, interpretation, and a clear answer supported by our analysis for the final project submission.
 
-**Current group contributions**
+**Group contributions**
 
 - **Connor**
   - Worked on acquisition and data cleaning, source troubleshooting, historical player acquisition attempts, and content screening
   - documentation on acquisition and cleaning
 - **Andrew**
-  - *additional analysis/report work*
+  - Worked on project design and proposal, data cleaning, clarification of goals, and fixed issues with data acquisition
+  - Added reproducible analysis-ready data and consistent figures for the report and the Streamlit app through package functions, created tag normalization and tests
 - **Brock**
-  - *additional analysis/report work*
+  - Worked on project plan, design, and proposal, data cleaning, and problematic data analysis and resolution
+  - Creating extensive EDA on the current dataset and project vision
+  - Documentation
 
 **Remaining work through December 16**
 
