@@ -35,7 +35,7 @@ def _parse_json_list(value) -> list:
     return json.loads(value)
 
 
-def load_final_data(data_dir: str | Path = "data") -> tuple[pd.DataFrame, pd.DataFrame]:
+def load_final_data(data_dir: str | Path = "data", *, version: int = 1) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Load the content-screened game and tag tables with proper types.
 
     Parameters
@@ -43,6 +43,9 @@ def load_final_data(data_dir: str | Path = "data") -> tuple[pd.DataFrame, pd.Dat
     data_dir : str or Path
         The project's data folder, containing ``final/games.csv`` and
         ``final/game_tags.csv``. Defaults to ``"data"`` (run from the repo root).
+    version : int, default 1
+        1 loads the preserved original exports; 2 loads games2.csv and
+        game_tags2.csv. Check collection2.json before treating version 2 as complete.
 
     Returns
     -------
@@ -59,9 +62,12 @@ def load_final_data(data_dir: str | Path = "data") -> tuple[pd.DataFrame, pd.Dat
     Missing values stay missing. A blank ``review_positive_fraction`` means
     the game has no reviews, not that its score is zero.
     """
+    if version not in (1, 2):
+        raise ValueError("Choose version=1 (original) or version=2 (expanded collection)")
     folder = Path(data_dir) / "final"
-    games = pd.read_csv(folder / "games.csv", encoding="utf-8")
-    tags = pd.read_csv(folder / "game_tags.csv", encoding="utf-8")
+    suffix = "2" if version == 2 else ""
+    games = pd.read_csv(folder / f"games{suffix}.csv", encoding="utf-8")
+    tags = pd.read_csv(folder / f"game_tags{suffix}.csv", encoding="utf-8")
 
     games["release_date"] = pd.to_datetime(games["release_date"], errors="coerce")
     for column in LIST_COLUMNS:

@@ -44,7 +44,7 @@ While reseraching our question of interest, we found many other questions that c
 
 We are studying associations between community tags and popularity among paid Indie games released on Steam from 2020–2025. Ownership estimates are not exact sales, and current player counts are snapshots rather than retention histories.
 
-Our original collection contains **1,000 games**, **14,639 game-tag rows**, and **407 distinct tags**. The content-screened final dataset contains **741 games**, **11,688 game-tag rows**, and **393 distinct tags**. We keep all returned tags for included games. We sampled individual app IDs from a frozen reference catalog covering many developers.
+Collection 2 contains **10,000 eligible games before content screening**. The final tables contain **7,276 games**, **115,071 game-tag rows**, and **458 returned tag labels** (452 after the loader combines six spelling variants). Our original 1,000-game collection and its 741 screened games are still saved separately. We keep all returned tags for included games. We sampled individual app IDs from a frozen reference catalog covering many developers.
 
 ## Run the project
 
@@ -54,26 +54,37 @@ uv sync
 
 Select the project Python environment in your notebook editor, then use:
 
-1.  [acquire.ipynb](acquire.ipynb) to inspect the sources and replay acquisition. It leaves the cleaned CSVs unchanged.
-2.  [clean.ipynb](clean.ipynb) to reproduce the original tables, screen content, and prepare the classroom analysis tables. The historical-player experiment is archived and is not part of the main workflow.
+1.  [acquire.ipynb](acquire.ipynb) to check Collection 2, the sources, and the saved archive. It leaves the cleaned CSVs unchanged.
+2.  [clean.ipynb](clean.ipynb) to rebuild Collection 2 in a temporary folder, compare the outputs, and load the new analysis tables. The historical-player experiment is archived and is not part of the main workflow.
 
-Both notebooks default to the saved collection without network requests. The reusable implementation stays in the course-style package under `src/stat386_final_project/`. It has no third-party runtime dependencies; your notebook editor needs a working Python kernel.
+Both notebooks default to the saved collection without network requests. The reusable implementation stays in the course-style package under `src/stat386_final_project/`. It uses pandas, NumPy, and matplotlib. `uv sync` also installs the notebook tools; select this project’s `.venv` kernel.
 
-The same workflow can run from the terminal:
+To rebuild Collection 2 from its saved archive:
 
 ``` powershell
-uv run python -m stat386_final_project acquire
-uv run python -m stat386_final_project clean
+uv run python -m stat386_final_project.collect2 --offline
 uv run python -m unittest discover -s tests -v
 ```
 
 ## Data and documentation
 
-Use [games.csv](data/final/games.csv) and [game_tags.csv](data/final/game_tags.csv) for classroom analysis. These are the content-screened subset, with original game titles and descriptive metadata. [content_summary.json](data/supporting/content_summary.json) reports how the screen changes the sample. The full original research inputs remain in `data/supporting/`; they can contain mature titles and tags and are not presentation exports. Definitions for the final columns are in [data_dictionary.json](data/final/data_dictionary.json).
+Use [games2.csv](data/final/games2.csv) and [game_tags2.csv](data/final/game_tags2.csv) for the expanded analysis. These are the content-screened subset, with original game titles and descriptive metadata. [collection2.json](data/supporting/collection2.json) records collection and screening outcomes. The full original research inputs remain in `data/supporting/`; they can contain mature titles and tags and are not presentation exports. Definitions for the new columns are in [data_dictionary2.json](data/final/data_dictionary2.json). Use `load_final_data(version=2)` for these files, or `version=1` for the original data.
 
-[data/source/snapshots.zip](data/source/snapshots.zip) contains 5,685 saved response records and projections, including records from archived experiments, with a manifest of file hashes. The workflow reads it directly without extracting thousands of files. Loose caches, private response bodies, the large upstream catalog, and local backups stay on the collecting computer and are ignored by Git.
+[snapshots2.zip](data/source/snapshots2.zip) contains 55,221 saved response records and projections, with timestamps and a manifest of file hashes. The original `snapshots.zip` is preserved. The workflow reads it directly without extracting thousands of files. Loose caches, private response bodies, the large upstream catalog, and local backups stay on the collecting computer and are ignored by Git.
 
 [docs/data_acquisition.md](docs/data_acquisition.md) explains the sources, failed approaches, sampling changes, cleaning choices, limitations, and verification in detail.
+
+## Using the package
+
+The code and study data are separate. From this repository's folder:
+
+```python
+from stat386_final_project import load_final_data
+
+games, tags = load_final_data("data", version=2)
+```
+
+For a new live collection, `collect_games` accepts a separate output folder, release-date bounds, sample size, seed, and early-review window. Its docstring explains the inputs. We do not need a new collection to start analyzing the saved data.
 
 ## Codebase glossary
 
@@ -82,8 +93,9 @@ Alright teammates, this section tells you where everything is! The Python notebo
 | File / folder | What it does |
 |------------------------------------|------------------------------------|
 | `acquire.ipynb` | First notebook: sampling frame, source examples, acquisition audit. It leaves prepared CSVs unchanged. |
-| `clean.ipynb` | Second notebook: original-data verification, content screening, joins, and coverage checks for the final analysis files. |
+| `clean.ipynb` | Second notebook: Collection 2 reproduction, joins, and checks for the final analysis files. |
 | `src/stat386_final_project/acquire.py` | HTTP requests, request pacing, cache/archive lookup, response identity checks, review totals, and Store tag extraction. The older 25-game pilot is preserved separately in `archive/pilot.py`. |
+| `src/stat386_final_project/collect2.py` | Collection 2 and isolated custom collections, checkpoints, audits, and archive replay. |
 | `src/stat386_final_project/pipeline.py` | Pinned catalog/header repair, eligibility order, 1,000-game collection, audit checkpoints, and archive creation. |
 | `src/stat386_final_project/clean.py` | Date/price/ownership parsing, one-game joins, validation, CSV writing, and classroom content screening. |
 | `archive/history.py` | Archived monthly-concurrency experiment; not used by the main workflow. |
@@ -112,9 +124,9 @@ Alright teammates, this section tells you where everything is! The Python notebo
 | Function | Input -\> result |
 |------------------------------------|------------------------------------|
 | `SteamClient.fetch_*` (`acquire.py`) | App ID -\> response payload, original collection time, source path, offline = no network |
-| `build_frame` (`study.py`) | Pinned reference -\> saved candidate frame. A complete saved frame is reused |
-| `collect_study` (`study.py`) | Frame/order/responses -\> audit. `prepare=False` collects/screens; `prepare=True` also writes original tables |
-| `bundle_snapshots` (`study.py`) | Permitted local envelopes/projections -\> verified archive. Never removes originals |
+| `build_frame` (`pipeline.py`) | Pinned reference -\> saved candidate frame. A complete saved frame is reused |
+| `collect_study` (`pipeline.py`) | Frame/order/responses -\> audit. `prepare=False` collects/screens; `prepare=True` also writes original tables |
+| `bundle_snapshots` (`pipeline.py`) | Permitted local envelopes/projections -\> verified archive. Never removes originals |
 | `clean_game` (`clean.py`) | One app's source responses -\> game row, all returned tags, or an exclusion reason |
 | `validate_tables` (`clean.py`) | Joined rows -\> cardinality, count, price, date, and missingness checks |
 | `screen_content`, `prepare_safe_tables` (`clean.py`) | Saved metadata/tags -\> decisions and descriptive classroom exports. |
@@ -137,7 +149,7 @@ Alright teammates, this section tells you where everything is! The Python notebo
 
 The screen excludes Store descriptor IDs 1–5, which covers general mature content that would probably not be approved by BYU, plus restricted community tags and title terms. Missing or unfamiliar content evidence is held for review and not automatically accepted. This is intentionally broader than excluding only explicit sexual games, because there are some choice graphic games as well. The constants and decision function are in the file `clean.py` if you're interested in looking at it.
 
-The current screen retains 741 of the original 1,000 games that we scraped. We do not replace excluded games, erase their original records, or pretend the smaller group represents the full sample. All returned tags for included games remain available. Original titles, developer and publisher names, genres, and release dates are retained in the final game table. The `steam_store_url` column links each game to its Store page. No artwork, videos, or descriptions are displayed. Automated labels cannot guarantee suitability, so inspect the final presentation outputs too.
+The screen retains 7,276 of Collection 2’s 10,000 eligible games, and 741 of the original 1,000 games. We do not replace excluded games, erase their original records, or pretend the smaller group represents the full sample. All returned tags for included games remain available. Original titles, developer and publisher names, genres, and release dates are retained in the final game table. The `steam_store_url` column links each game to its Store page. No artwork, videos, or descriptions are displayed. Automated labels cannot guarantee suitability, so inspect the final presentation outputs too.
 
 ### Historical player counts by month - Issue Ridden
 

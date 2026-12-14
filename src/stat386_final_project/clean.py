@@ -167,14 +167,29 @@ def parse_release_date(value: str | None) -> str | None:
     return None
 
 
+def release_bounds(start: str, end: str) -> tuple[str, str]:
+    """Validate inclusive YYYY-MM-DD bounds before collecting or writing files."""
+    from datetime import date
+
+    for value in (start, end):
+        if not isinstance(value, str) or date.fromisoformat(value).isoformat() != value:
+            raise ValueError("Release bounds must use YYYY-MM-DD")
+    if start > end:
+        raise ValueError("release_start must be on or before release_end")
+    return start, end
+
+
 def clean_game(appid: int, snapshots: dict, candidate: dict,
-               *, require_indie: bool = False) -> tuple[dict, list[dict], str | None]:
+               *, require_indie: bool = False, release_start: str = "2020-01-01",
+               release_end: str = "2025-12-31") -> tuple[dict, list[dict], str | None]:
     """Flatten one app-ID join and all its tags; return an eligibility reason.
 
     ``require_indie=False`` permits preliminary metadata screening before other calls.
     Source timestamps remain separate. Playtime zeros are preserved but flagged
     as uncertain; unavailable source responses remain missing.
+    Release bounds are inclusive ISO dates; defaults preserve the team's study.
     """
+    release_start, release_end = release_bounds(release_start, release_end)
     store_snapshot = snapshots["store"]
     store = store_snapshot.payload[str(appid)]["data"]
     release_raw = store.get("release_date", {}).get("date")
@@ -185,8 +200,9 @@ def clean_game(appid: int, snapshots: dict, candidate: dict,
         return {}, [], "unreleased"
     if release is None:
         return {}, [], "unparseable_release_date"
-    if not "2020-01-01" <= release <= "2025-12-31":
-        return {}, [], "outside_2020_2025"
+    if not release_start <= release <= release_end:
+        reason = "outside_2020_2025" if (release_start, release_end) == ("2020-01-01", "2025-12-31") else "outside_release_window"
+        return {}, [], reason
     if store.get("is_free") is True:
         return {}, [], "free_to_play"
     price = store.get("price_overview") or {}

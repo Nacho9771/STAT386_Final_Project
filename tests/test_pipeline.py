@@ -5,6 +5,7 @@ from copy import deepcopy
 import io
 import csv
 import hashlib
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -17,6 +18,25 @@ from test_acquisition import fixture
 
 
 class FrameTests(unittest.TestCase):
+    def test_custom_frame_bounds_and_existing_frame_guard(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "external/steam_catalog.csv"
+            source.parent.mkdir()
+            with source.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(["AppID", "Name", "Release date", "Genres", "Tags"])
+                writer.writerows([[1, "Older", "Jan 1, 2018", "Indie", "Indie"],
+                                  [2, "Newer", "Jan 1, 2023", "Indie", "Indie"]])
+            checksum = hashlib.sha256(source.read_bytes()).hexdigest()
+            with patch("stat386_final_project.pipeline.CATALOG_SHA256", checksum):
+                frame = build_frame(directory, offline=True, release_start="2018-01-01", release_end="2018-12-31")
+                self.assertTrue(frame["complete"])
+                self.assertEqual([c["appid"] for c in frame["candidates"]], [1])
+                before = (Path(directory) / "supporting/sampling_frame.json").read_bytes()
+                with self.assertRaises(AcquisitionError):
+                    build_frame(directory, offline=True)
+                self.assertEqual((Path(directory) / "supporting/sampling_frame.json").read_bytes(), before)
+
     def test_pinned_frame_uses_identifiers_not_reference_outcomes(self):
         with tempfile.TemporaryDirectory() as directory, redirect_stdout(io.StringIO()):
             source = Path(directory) / "external/steam_catalog.csv"
@@ -46,6 +66,22 @@ class FrameTests(unittest.TestCase):
 
 
 class PipelineTests(unittest.TestCase):
+    def test_reused_archive_members_survive_rebundling(self):
+        from zipfile import ZipFile
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "raw/steamspy/first.json"
+            saved = {"source": "steamspy", "url": "https://example.invalid", "params": {},
+                     "collected_at": "2026-01-01T00:00:00+00:00", "payload": {"appid": 1}}
+            save_json(path, saved)
+            bundle_snapshots(root)
+            path.unlink()
+            save_json(root / "raw/steamspy/second.json", {**saved, "payload": {"appid": 2}})
+            result = bundle_snapshots(root, existing_archive=root / "source/snapshots.zip")
+            self.assertEqual(result["snapshots"], 2)
+            with ZipFile(root / "source/snapshots.zip") as archive:
+                self.assertEqual(json.loads(archive.read("raw/steamspy/first.json")), saved)
+
     def test_archive_only_cache_preserves_provenance_and_excludes_private_records(self):
         from hashlib import sha256
         from urllib.parse import urlencode
