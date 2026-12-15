@@ -13,7 +13,7 @@ matplotlib.use("Agg")  # draw figures without opening windows
 import numpy as np
 import pandas as pd
 
-from stat386_final_project import (add_review_features, load_final_data, plot_review_distribution,
+from stat386_final_project import (add_review_features, compare_tag, load_final_data, plot_review_distribution,
                                    plot_reviews_vs, plot_tag_comparison, tag_matrix, tag_summary,
                                    wilson_lower_bound)
 
@@ -119,6 +119,20 @@ class TagSummaryTests(unittest.TestCase):
         self.assertTrue(summary["log_review_diff"].dropna().is_monotonic_decreasing)
         self.assertTrue(math.isnan(summary["log_review_diff"].iloc[-1]))  # NaN sorts last
         self.assertEqual(summary.loc[0, "top_game"], "Beta")
+
+
+class CompareTagTests(unittest.TestCase):
+    def test_overall_split_leaves_out_untagged_games(self):
+        result = compare_tag(make_games(), make_tags(), "Action").set_index("has_tag")
+        self.assertEqual(result.loc[True, "n_games"], 2)   # games 1 and 2
+        self.assertEqual(result.loc[False, "n_games"], 1)  # game 4; game 3 has no tag data
+        self.assertEqual(result.loc[True, "median_reviews"], 55.0)
+
+    def test_split_within_groups(self):
+        games = make_games().assign(price_band=["low", "high", "low", "low"])
+        result = compare_tag(games, make_tags(), "Action", by="price_band")
+        self.assertEqual(set(result["price_band"]), {"low", "high"})
+        self.assertEqual(result["n_games"].sum(), 3)
 
 
 class LoadTests(unittest.TestCase):
