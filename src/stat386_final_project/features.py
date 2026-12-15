@@ -278,3 +278,79 @@ def tag_summary(games: pd.DataFrame, tags: pd.DataFrame, min_games: int = 30) ->
             "top_game": with_tag.loc[with_tag["review_total"].idxmax(), "name"],
         })
     return pd.DataFrame(rows).sort_values("log_review_diff", ascending=False).reset_index(drop=True)
+
+def compare_tag(games: pd.DataFrame, tags: pd.DataFrame, tag: str, by: str | None = None) -> pd.DataFrame:
+    """Compare games with one tag against games without it, optionally within groups.
+
+    Parameters
+    ----------
+    games : DataFrame
+        Game table from ``load_final_data``. Review features are added
+        automatically if needed.
+    tags : DataFrame
+        Tag table from ``load_final_data``.
+    tag : str
+        The tag to compare, e.g. ``"Puzzle"``.
+    by : str, optional
+        A column of ``games`` to split the comparison by, such as a release
+        year or price band. Comparing within groups is a simple way to
+        account for that variable: if the tag's pattern holds inside every
+        group, the variable does not explain it away.
+
+    Returns
+    -------
+    DataFrame
+        One row per (group, has_tag) combination with ``n_games``,
+        ``median_reviews``, ``pct_10_reviews``, and ``median_wilson``.
+        Without ``by``, there are just two rows: with and without the tag.
+
+    Notes
+    -----
+    Games with no tag data at all are left out, since whether they have the
+    tag is unknown. Small groups give unstable medians, so check ``n_games``.
+    """
+    if "log_reviews" not in games.columns:
+        games = add_review_features(games)
+    tagged_ids = set(tags.loc[tags["tag"] == tag, "appid"])
+    known = games[games["appid"].isin(tags["appid"])].copy()
+    known["has_tag"] = known["appid"].isin(tagged_ids)
+
+    keys = ["has_tag"] if by is None else [by, "has_tag"]
+    result = known.groupby(keys, observed=True).agg(
+        n_games=("appid", "size"),
+        median_reviews=("review_total", "median"),
+        pct_10_reviews=("has_10_reviews", "mean"),
+        median_wilson=("wilson_score", "median"),
+    )
+    return result.reset_index()
+
+
+def drop_price_outliers(games: pd.DataFrame, tags: pd.DataFrame,
+                        max_price: float = 100.0) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Remove games priced above ``max_price`` from both tables.
+
+    Parameters
+    ----------
+    games, tags : DataFrame
+        Tables from ``load_final_data``.
+    max_price : float, default 100.0
+        Games with a ``base_price_usd`` above this are removed.
+
+    Returns
+    -------
+    games, tags : DataFrame
+        Copies without the excluded games. A game with a missing price is kept.
+
+    Notes
+    -----
+    Nearly every indie game in our data costs under $30, and the most
+    expensive ordinary listings cost about $55. A cluster of listings sits at
+    exactly $199.99, often near-identical titles from the same developer,
+    with reviews describing them as scams. They are not comparable to the
+    rest of the sample, so analyses exclude them with this explicit rule
+    rather than by hand.
+    """
+    keep = ~(games["base_price_usd"] > max_price)
+    kept_games = games[keep].reset_index(drop=True)
+    kept_tags = tags[tags["appid"].isin(kept_games["appid"])].reset_index(drop=True)
+    return kept_games, kept_tags
