@@ -323,3 +323,34 @@ def compare_tag(games: pd.DataFrame, tags: pd.DataFrame, tag: str, by: str | Non
         median_wilson=("wilson_score", "median"),
     )
     return result.reset_index()
+
+
+def drop_price_outliers(games: pd.DataFrame, tags: pd.DataFrame,
+                        max_price: float = 100.0) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Remove games priced above ``max_price`` from both tables.
+
+    Parameters
+    ----------
+    games, tags : DataFrame
+        Tables from ``load_final_data``.
+    max_price : float, default 100.0
+        Games with a ``base_price_usd`` above this are removed.
+
+    Returns
+    -------
+    games, tags : DataFrame
+        Copies without the excluded games. A game with a missing price is kept.
+
+    Notes
+    -----
+    Nearly every indie game in our data costs under $30, and the most
+    expensive ordinary listings cost about $55. A cluster of listings sits at
+    exactly $199.99, often near-identical titles from the same developer,
+    with reviews describing them as scams. They are not comparable to the
+    rest of the sample, so analyses exclude them with this explicit rule
+    rather than by hand.
+    """
+    keep = ~(games["base_price_usd"] > max_price)
+    kept_games = games[keep].reset_index(drop=True)
+    kept_tags = tags[tags["appid"].isin(kept_games["appid"])].reset_index(drop=True)
+    return kept_games, kept_tags

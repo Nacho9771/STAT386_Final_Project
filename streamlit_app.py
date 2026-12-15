@@ -13,23 +13,31 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
 
-from stat386_final_project import (add_review_features, compare_tag, load_final_data,
+from stat386_final_project import (add_review_features, compare_tag, drop_price_outliers, load_final_data,
                                    plot_review_distribution, plot_reviews_vs, plot_tag_comparison,
                                    tag_summary)
 
 DATA_DIR = Path(__file__).parent / "data"
+DATA_VERSION = 2   # Collection 2: 10,000 eligible games before content screening
+MAX_PRICE = 100.0  # games above this are excluded as listing anomalies (see drop_price_outliers)
 SOURCE_LABELS = {"steamspy": "SteamSpy", "steam_store": "Steam Store fallback"}
 
 st.set_page_config(page_title="Indie Game Tags on Steam", layout="wide")
 
 
 @st.cache_data
-def load_data() -> tuple[pd.DataFrame, pd.DataFrame]:
+def load_data() -> tuple[pd.DataFrame, pd.DataFrame, int]:
     """Load the analysis tables once and reuse them across interactions."""
-    games, tags = load_final_data(DATA_DIR)
+    games, tags = load_final_data(DATA_DIR, version=DATA_VERSION)
+    total = len(games)
+    games, tags = drop_price_outliers(games, tags, max_price=MAX_PRICE)
     games = add_review_features(games)
     games["release_year"] = games["release_date"].dt.year.astype("Int64")
-    return games, tags
+    # Price bands for within-group comparisons; edges follow common Steam price points.
+    games["price_band"] = pd.cut(games["base_price_usd"], [0, 2.99, 4.99, 9.99, 19.99, MAX_PRICE],
+                                 labels=["Under $3", "$3–5", "$5–10", "$10–20", "$20+"])
+    games["tag_source_label"] = games["tag_source"].map(SOURCE_LABELS)
+    return games, tags, total - len(games)
 
 
 def show(fig) -> None:
@@ -38,7 +46,7 @@ def show(fig) -> None:
     plt.close(fig)
 
 
-games, tags = load_data()
+games, tags, n_price_outliers = load_data()
 
 # ---------------------------------------------------------------- Sidebar filters
 st.sidebar.header("Filter the games")
@@ -58,7 +66,7 @@ source_choice = st.sidebar.radio(
           "'SteamSpy tags only' checks whether a result holds without them."),
 )
 
-min_games = st.sidebar.slider("Minimum games per tag", 10, 60, 30, step=5,
+min_games = st.sidebar.slider("Minimum games per tag", 10, 200, 50, step=10,
                               help="Tags on fewer games are hidden, since comparisons based "
                                    "on a handful of games are mostly noise.")
 
@@ -173,35 +181,49 @@ with single:
             c3.metric("Median Wilson score", f"{w['median_wilson']:.2f}",
                       f"{w['median_wilson'] - wo['median_wilson']:+.2f} vs. without")
 
-            st.subheader(f"Does it hold within each release year?")
-            st.markdown(
-                "Older games have had more time to collect reviews, so a tag that is common "
-                "among older games could look popular for that reason alone. Comparing within "
-                "each release year removes that difference. If the tagged line stays above "
-                "the untagged one in most years, age does not explain the pattern."
-            )
-            by_year = compare_tag(filtered, filtered_tags, tag, by="release_year")
-            wide = by_year.pivot(index="release_year", columns="has_tag", values="pct_10_reviews")
+            st.subheader("Does it hold within groups?")
+            split = st.radio("Compare within", ["Release year", "Price range", "Tag source"],
+                             horizontal=True)
+            column, explanation = {
+                "Release year": ("release_year",
+                                 "Older games have had more time to collect reviews, so a tag common "
+                                 "among older games could look popular for that reason alone."),
+                "Price range": ("price_band",
+                                "Pricier games tend to get more reviews, so a tag common among "
+                                "pricier games could look popular for that reason alone."),
+                "Tag source": ("tag_source_label",
+                               "Games whose tags came from the Steam Store fallback are mostly recent "
+                               "and have fewer reviews, so tag source could create a false difference."),
+            }[split]
+            st.markdown(f"{explanation} Comparing **within each group** removes that difference. "
+                        "If the tag's bar is higher in most groups, this variable does not explain "
+                        "the pattern.")
+
+            by_group = compare_tag(filtered, filtered_tags, tag, by=column)
+            wide = by_group.pivot(index=column, columns="has_tag", values="pct_10_reviews")
             wide = wide.rename(columns={True: f"With {tag}", False: f"Without {tag}"})
+            wide = wide.reindex(columns=[f"Without {tag}", f"With {tag}"])
 
             fig, ax = plt.subplots(figsize=(8, 4))
-            for column, color in zip(wide.columns, ["#9aa5b1", "#2a6f97"]):
-                ax.plot(wide.index, wide[column] * 100, marker="o", color=color, label=column,
-                        linewidth=2)
+            positions = range(len(wide))
+            ax.bar([p - 0.2 for p in positions], wide.iloc[:, 0] * 100, width=0.4,
+                   color="#9aa5b1", label=wide.columns[0])
+            ax.bar([p + 0.2 for p in positions], wide.iloc[:, 1] * 100, width=0.4,
+                   color="#2a6f97", label=wide.columns[1])
+            ax.set_xticks(list(positions), [str(i) for i in wide.index])
             ax.set_ylabel("Games with 10+ reviews (%)")
-            ax.set_xlabel("Release year")
-            ax.set_xticks(wide.index)
+            ax.set_xlabel(split)
             ax.set_ylim(0, 100)
             ax.spines[["top", "right"]].set_visible(False)
             ax.legend(frameon=False)
             fig.tight_layout()
             show(fig)
 
-            small = by_year[by_year["n_games"] < 5]
-            if not small.empty:
-                st.caption("Some year groups have fewer than 5 games, so those points are unstable.")
+            if (by_group["n_games"] < 10).any():
+                st.caption("Some groups have fewer than 10 games, so those bars are unstable. "
+                           "See the counts below.")
             with st.expander("Counts behind this chart"):
-                st.dataframe(by_year, hide_index=True, width="stretch")
+                st.dataframe(by_group, hide_index=True, width="stretch")
 
 # ---------------------------------------------------------------- Browse games
 with browse:
@@ -218,6 +240,12 @@ with browse:
         st.info("No selected games have all of those tags. Remove a tag or widen the filters.")
     else:
         st.caption(f"{len(view):,} games, most reviewed first.")
+        export = view.drop(columns=["price_band", "tag_source_label"]).copy()
+        for list_column in ["developers", "publishers", "genres", "quality_flags"]:
+            export[list_column] = export[list_column].apply("; ".join)
+        st.download_button("Download these games (CSV)", export.to_csv(index=False),
+                           file_name="indie_games_selection.csv", mime="text/csv",
+                           help="Every column for the games currently shown, after all filters.")
         columns = ["name", "release_date", "base_price_usd", "review_total", "wilson_score",
                    "tag_source", "steam_store_url"]
         st.dataframe(
@@ -236,5 +264,6 @@ with browse:
         )
 
 st.divider()
-st.caption("Data collected November 21, 2026 from the Steam Store, Steam reviews API, and SteamSpy. "
-           "741 content-screened games. Review counts are not sales.")
+st.caption(f"Data collected December 13–14, 2026 from the Steam Store, Steam reviews API, and SteamSpy: "
+           f"{len(games):,} content-screened games. {n_price_outliers} games priced above "
+           f"${MAX_PRICE:.0f} are excluded as listing anomalies. Review counts are not sales.")

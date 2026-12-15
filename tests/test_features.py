@@ -13,7 +13,7 @@ matplotlib.use("Agg")  # draw figures without opening windows
 import numpy as np
 import pandas as pd
 
-from stat386_final_project import (add_review_features, compare_tag, load_final_data, plot_review_distribution,
+from stat386_final_project import (add_review_features, compare_tag, drop_price_outliers, load_final_data, plot_review_distribution,
                                    plot_reviews_vs, plot_tag_comparison, tag_matrix, tag_summary,
                                    wilson_lower_bound)
 
@@ -133,6 +133,14 @@ class CompareTagTests(unittest.TestCase):
         result = compare_tag(games, make_tags(), "Action", by="price_band")
         self.assertEqual(set(result["price_band"]), {"low", "high"})
         self.assertEqual(result["n_games"].sum(), 3)
+
+
+class PriceOutlierTests(unittest.TestCase):
+    def test_drops_expensive_games_from_both_tables(self):
+        games = make_games().assign(base_price_usd=[5.0, 199.99, 2.0, None])
+        kept_games, kept_tags = drop_price_outliers(games, make_tags())
+        self.assertEqual(sorted(kept_games["appid"]), [1, 3, 4])  # missing price is kept
+        self.assertNotIn(2, set(kept_tags["appid"]))
 
 
 class LoadTests(unittest.TestCase):
