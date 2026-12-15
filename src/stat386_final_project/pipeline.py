@@ -22,14 +22,14 @@ from urllib.request import Request, urlopen
 
 from .acquire import (AcquisitionError, CacheMissError, REVIEW_FILTERS,
                       SteamClient, load_json, save_json, utc_now)
-from .clean import clean_game, parse_release_date, validate_tables, write_tables, prepare_safe_tables
+from .clean import clean_game, parse_release_date, release_bounds, validate_tables, write_tables, prepare_safe_tables
 
 CATALOG_REVISION = "6c21457b9ebf0a6a7f5b91e11281d65d456ea30e"
 CATALOG_SHA256 = "1b48008b01a799d82385d6e66ba0cb65dd477b6aa4b6c2ec8c443025ab6880ad"
 CATALOG_URL = f"https://huggingface.co/datasets/FronkonGames/steam-games-dataset/resolve/{CATALOG_REVISION}/games.csv"
 
 
-def bundle_snapshots(data_dir: str | Path = "data") -> dict:
+def bundle_snapshots(data_dir: str | Path = "data", *, existing_archive=None) -> dict:
     """Bundle shareable response bytes and their SHA-256 provenance into one ZIP.
 
     Original files are read, never removed. Private review responses, full Store
@@ -42,30 +42,50 @@ def bundle_snapshots(data_dir: str | Path = "data") -> dict:
     folders += [root / "source_summaries" / name for name in ("reviews", "store_tags", "steamcharts")]
     files = sorted(p for folder in folders if folder.exists() for p in folder.iterdir()
                    if p.is_file() and (p.name.endswith(".json") or p.name.endswith(".json.gz")))
-    if not files:
+    if not files and existing_archive is None:
         raise AcquisitionError("No permitted loose snapshots to archive")
     destination = root / "source" / "snapshots.zip"
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_name("snapshots.zip.tmp")
     entries = []
-    with ZipFile(temporary, "w", compression=ZIP_DEFLATED, compresslevel=6) as archive:
+    def source_bytes():
+        # Reuse runs may read an older ZIP instead of loose responses. Carry
+        # those permitted members forward so their audit remains reproducible.
+        local_members = {p.relative_to(root).as_posix() for p in files}
+        allowed = tuple(folder.relative_to(root).as_posix() + "/" for folder in folders)
+        if existing_archive is not None and Path(existing_archive).exists():
+            with ZipFile(existing_archive) as previous:
+                manifest = json.loads(previous.read("MANIFEST.json"))
+                for entry in manifest["entries"]:
+                    member = entry["path"]
+                    parts = member.split("/")
+                    if len(parts) != 3 or any(part in {"", ".", ".."} for part in parts):
+                        raise AcquisitionError(f"Invalid saved archive member: {member}")
+                    if member in local_members or not member.startswith(allowed):
+                        continue
+                    body = previous.read(member)
+                    if hashlib.sha256(body).hexdigest() != entry["sha256"]:
+                        raise AcquisitionError(f"Saved archive checksum mismatch: {member}")
+                    yield member, body
         for path in files:
-            body = path.read_bytes()
-            record = json.loads(gzip.decompress(body) if path.suffix == ".gz" else body)
+            yield path.relative_to(root).as_posix(), path.read_bytes()
+
+    with ZipFile(temporary, "w", compression=ZIP_DEFLATED, compresslevel=6) as archive:
+        for member, body in source_bytes():
+            record = json.loads(gzip.decompress(body) if member.endswith(".gz") else body)
             if not all(k in record for k in ("source", "url", "params", "collected_at", "payload")):
-                raise AcquisitionError(f"Snapshot provenance incomplete: {path}")
-            member = path.relative_to(root).as_posix()
+                raise AcquisitionError(f"Snapshot provenance incomplete: {member}")
             if member.startswith("source_summaries/reviews/"):
                 if set(record["payload"].get("response", {})) != {"query_summary"}:
-                    raise AcquisitionError(f"Review projection contains unexpected fields: {path}")
+                    raise AcquisitionError(f"Review projection contains unexpected fields: {member}")
             if member.startswith("source_summaries/store_tags/"):
                 if set(record["payload"]) != {"appid", "tags"}:
-                    raise AcquisitionError(f"Tag projection contains unexpected fields: {path}")
+                    raise AcquisitionError(f"Tag projection contains unexpected fields: {member}")
             if member.startswith("source_summaries/steamcharts/"):
                 if set(record["payload"]) != {"appid", "months"}:
-                    raise AcquisitionError(f"Historical projection contains unexpected fields: {path}")
+                    raise AcquisitionError(f"Historical projection contains unexpected fields: {member}")
                 if any(set(row) != {"month", "average_ccu", "peak_ccu"} for row in record["payload"]["months"]):
-                    raise AcquisitionError(f"Historical projection has unexpected row fields: {path}")
+                    raise AcquisitionError(f"Historical projection has unexpected row fields: {member}")
             archive.writestr(member, body)
             entries.append({"path": member, "bytes": len(body), "sha256": hashlib.sha256(body).hexdigest()})
         manifest = {"schema_version": 1, "created_at": utc_now(), "snapshot_count": len(entries),
@@ -96,18 +116,25 @@ def catalog_header(header: list[str]) -> list[str]:
     return result
 
 
-def build_frame(data_dir: str | Path = "data", *, offline: bool = False) -> dict:
+def build_frame(data_dir: str | Path = "data", *, offline: bool = False,
+                release_start: str = "2020-01-01", release_end: str = "2025-12-31") -> dict:
     """Build a stable ID-based sampling frame from a checksum-pinned public catalog.
 
     The source is MIT-labeled and its CSV was published June 20, 2026. Only
     identifiers, names, dates, and Indie inclusion evidence are used; popularity,
     ownership, review, price, and player outcomes are collected separately from the APIs.
+    Bounds are inclusive. Use a separate data_dir for another date window.
+    The pinned catalog was published in June 2026; later additions are absent.
     """
+    release_start, release_end = release_bounds(release_start, release_end)
     root = Path(data_dir)
     output = root / "supporting"
     frame_path = output / "sampling_frame.json"
     if frame_path.exists():
         existing = load_json(frame_path)
+        saved_bounds = (existing.get("release_start", "2020-01-01"), existing.get("release_end", "2025-12-31"))
+        if saved_bounds != (release_start, release_end):
+            raise AcquisitionError("Saved frame has different release bounds; use a separate data_dir")
         if existing.get("complete") and existing.get("catalog_sha256") == CATALOG_SHA256:
             print(f"Reusing pinned frame: {len(existing['candidates'])} IDs", flush=True)
             return existing
@@ -164,17 +191,18 @@ def build_frame(data_dir: str | Path = "data", *, offline: bool = False) -> dict
             observed[appid] = compact
             if evidence is None:
                 exclusions["not_Indie_in_reference"] += 1
-            elif date is not None and not "2020-01-01" <= date <= "2025-12-31":
+            elif date is not None and not release_start <= date <= release_end:
                 exclusions["outside_reference_date_window"] += 1
             else:
                 candidates[appid] = compact
     pool = sorted(candidates.values(), key=lambda r: r["appid"])
     years = dict(Counter((r["frame_release_date"] or "unknown")[:4] for r in pool))
     errors = []
-    if any(str(year) not in years for year in range(2020, 2026)):
-        errors.append("A required release year is absent from the reference frame")
+    if not pool:
+        errors.append("No candidates in this reference date window")
     frame = {
         "schema_version": 2, "started_at": started, "finished_at": utc_now(),
+        "release_start": release_start, "release_end": release_end,
         "complete": not errors, "errors": errors,
         "method": "pinned_reference_catalog_then_individual_random_permutation",
         "catalog_url": CATALOG_URL, "catalog_revision": CATALOG_REVISION,
@@ -188,14 +216,15 @@ def build_frame(data_dir: str | Path = "data", *, offline: bool = False) -> dict
         "pool_release_year_counts": years,
         "indie_evidence_counts": dict(Counter(r["indie_evidence"] for r in pool)),
         "candidates": pool,
-        "coverage": "Games labeled Indie in the June 20, 2026 published reference catalog (community tag, or genre only when reference tags are absent), with listed releases 2020-2025 or unknown dates screened against live Store metadata. Not a census of all indie games or all current Steam listings.",
+        "coverage": f"Games labeled Indie in the June 20, 2026 published reference catalog (community tag, or genre only when reference tags are absent), with listed releases {release_start} through {release_end} or unknown dates screened against live Store metadata. Not a census of all indie games or all current Steam listings.",
         "scope_change": "Rate-limited Steam search enumeration was incomplete and was not used to select the study. A versioned published catalog supplies ID/date/Indie evidence only; all study outcomes come from the acquisition APIs.",
         "date_screening": "Frame eligibility uses reference-listed dates. Unknown dates are retained for live screening. Reference/live disagreements are recorded; games absent from this snapshot cannot be sampled.",
     }
     save_json(root / "archive/local_runs/catalog_observed.json.gz", {"candidates": list(observed.values())})
     save_json(frame_path, frame)
     with (output / "sampling_frame.csv").open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(pool[0]))
+        writer = csv.DictWriter(stream, fieldnames=["appid", "name", "frame_release_date",
+                                                   "frame_release_date_raw", "indie_evidence"])
         writer.writeheader()
         writer.writerows(pool)
     print(f"Pinned frame: {rows_seen} records; {len(pool)} candidates; years={years}; errors={errors}", flush=True)

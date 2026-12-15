@@ -1,127 +1,78 @@
 # Project cheatsheet
 
-**Start here:** use `data/final/` for analysis. The other data folders explain how we got there.
+Alright teammates, here is where to start with the new data!
 
-## Final Data Files
+## Use these files
 
-| File | What one row means | Size |
-|----------------------|----------------------|---------------------------:|
-| [games.csv](data/final/games.csv) | One included game | 741 games |
-| [game_tags.csv](data/final/game_tags.csv) | One tag attached to one included game | 11,688 rows; 393 distinct tags |
-| [data_dictionary.json](data/final/data_dictionary.json) | Definitions and column lists for both CSVs | Reference |
+| File | What it has |
+|---|---|
+| [games2.csv](data/final/games2.csv) | One row per game: names, prices, reviews, ownership estimates, and more |
+| [game_tags2.csv](data/final/game_tags2.csv) | Each game's tags; join using `appid` |
+| [data_dictionary2.json](data/final/data_dictionary2.json) | What every column means |
 
-These are the final acquisition/cleaning outputs. Exploratory data analysis (EDA), figures, models, the app, and the report still need to be developed, but please also feel free to improve the CSV files or add anything!
+We collected **10,000 eligible games**. After the classroom content screen,
+we have **7,276 games** and **115,071 game-tag rows** to analyze.
+The original November files are still there. The new ones end in `2`.
 
-Note: I fixed the explicit content in the data, but could not at all find a way to get historical data. If you guys can find a way, that would be both awesome and magical but I couldn't do it myself and I looked and tested for a while.
+## Open the project
 
-## Run the project in Positron
+Run this from the project folder:
 
-Start with this:
-
-``` powershell
+```powershell
 uv sync
-uv run python -m stat386_final_project acquire
-uv run python -m stat386_final_project clean
-uv run python -m unittest discover -s tests -q
 ```
 
-The main test command runs 24 active checks. Another 12 checks for retired experiments are kept under `archive/tests/`.
+Select the project's `.venv` Python kernel in your notebook editor. Then:
 
-Both steps use saved data by default. They work without live API access. For notebooks, select a Python kernel with the project installed.
+1. [acquire.ipynb](acquire.ipynb) explains the sources and checks the saved collection.
+2. [clean.ipynb](clean.ipynb) rebuilds and checks the cleaned data.
+3. Use the new CSVs for EDA. We do not need to scrape everything again.
 
-1.  [acquire.ipynb](acquire.ipynb) checks the sources, frozen sample, and collection audit. It leaves the final CSVs unchanged.
-2.  [clean.ipynb](clean.ipynb) reproduces the original tables, screens content, writes the final files, and checks the joins.
+To load the new data in Python:
 
-Live acquisition requires the explicit `--online` flag. We do not need another collection run to start EDA.
+```python
+from stat386_final_project import load_final_data
 
-## Basic Data History
-
-``` text
-Initial candidate catalog + saved random order
-    -> Steam store checks + source responses
-    -> original tables: 1,000 paid games
-    -> Explicit content screening: 259 excluded without replacing content
-
-final tables: 741 games and all tags associated
+games, tags = load_final_data("data", version=2)
 ```
 
-| Location | Why it exists |
-|------------------------------------|------------------------------------|
-| `data/final/` | The files to use for EDA, figures, and the app |
-| `data/supporting/` | Original tables, sampling frame/order, collection audit, and content-screen decisions |
-| `data/source/snapshots.zip` | Saved responses/projections with timestamps, parameters, and file hashes; read directly without extracting |
-| `data/archive/` | Results from retired experiments; not inputs to the main analysis |
-| `archive/` | Old pilot, search-crawl, historical-player code, and their tests; retained for reference |
-| [docs/data_acquisition.md](docs/data_acquisition.md) | Detailed sources, decisions, problems, and verification history |
-| `docs/assignment/` | Original assignment and proposal PDFs |
+`version=1` still loads the original data. Do not combine the two collections;
+they contain overlapping games measured at different times.
 
-Loose caches and backups stay local and are ignored by Git. Original supporting tables can contain mature titles; use the anonymous final tables in presentations.
+## What is new?
 
-## Three main files
+We added `reviews_first_90_days` and its collection timestamp. This counts
+currently available Steam-purchase reviews created in the first 90 UTC days
+from the listed release date. It gives us another popularity measure to compare.
+It is not a player-retention measure or an exact historical sales count.
 
-| File | Responsibility | Main functions |
-|------------------------|------------------------|------------------------|
-| [acquire.py](src/stat386_final_project/acquire.py) | Read sources and caches; handle pacing, errors, and response checks | `SteamClient.fetch_*` |
-| [clean.py](src/stat386_final_project/clean.py) | Parse values, join one game's sources, check tables, and apply content screening | `clean_game`, `validate_tables`, `prepare_safe_tables` |
-| [pipeline.py](src/stat386_final_project/pipeline.py) | Put the steps together using the frozen frame and order | `acquire_data`, `prepare_analysis_data` |
+## Where the code is
 
-`__init__.py` provides simple imports; `__main__.py` connects the two terminal commands to those same functions. The notebooks call the package rather than maintaining another version of the cleaning logic.
+- `acquire.py`: makes API requests and reads saved responses.
+- `collect2.py`: uses `acquire.py` to collect the larger sample, save progress, and rebuild it.
+- `clean.py`: cleans records and applies the classroom content screen.
+- `pipeline.py`: builds sampling frames and keeps the original workflow working.
+- `features.py` and `viz.py`: Andrew's analysis and plotting functions. The loader now accepts `version=2`.
 
-``` python
-from stat386_final_project import acquire_data, prepare_analysis_data
+The saved responses are in `data/source/snapshots2.zip`. The collection record
+is `data/supporting/collection2.json`. Keep both so we can reproduce the data.
+The before-screening CSVs can be rebuilt; they do not need to be uploaded separately.
 
-audit = acquire_data("data")          # Check acquisition; offline by default
-summary = prepare_analysis_data("data")  # Rebuild the final analysis files offline
-```
+## Things to remember
 
-## Columns to start with
+- Reviews measure popularity here, not sales. Ownership is an estimated range.
+- Blank means unavailable; a real zero stays zero.
+- Keep all returned tags. Several tag rows can belong to the same game.
+- Current player counts are snapshots. Historical player coverage was too limited for the main study.
+- The content screen helps, but check titles and tags before presenting them.
+- Change cleaning code and rerun it rather than hand-editing CSVs.
 
-| Column | Meaning / caution |
-|------------------------------------|------------------------------------|
-| `appid` | Join key in both tables; do not join on game titles |
-| `review_total` | Main popularity measure: reviews under our fixed filters, not sales |
-| `review_positive_fraction` | Positive reviews / total reviews; blank when there are no reviews |
-| `base_price_usd` | Current undiscounted US price, not launch price |
-| `days_since_release` | Age at the original collection date |
-| `tag` | Community tag; games can belong to several tag groups |
-| `owners_lower`, `owners_upper` | SteamSpy ownership estimate bounds; not exact purchases |
-| `players_current` | One timestamped online-player count; not historical retention |
+## What's next?
 
-The dictionary defines every exported column, including source timestamps and quality flags. Standard-library CSV readers return strings. Handle blanks before converting numeric columns for arithmetic.
+- Explore the new data and make useful figures.
+- Compare tags while accounting for game age, price, and group sizes.
+- Build the Streamlit app.
+- Finish the report, website, package documentation, and tutorial.
 
-## Important Notes
-
-- Keep genuine zeros - Blank/unknown values are different from zero.
-- Keep all returned tags
-- Tag weights differ by provider so it's important to remember that you don't assume SteamSpy votes and Store tag counts to be interchangeable
-- A game can appear in several tag groups - the tag table is not 11,688 independent games
-- The content policy excludes flagged mature content and restricted tags or titles; uncertain cases are held for review
-- Associations and not causations
-- The original 1,000-game sample and the screened 741-game analysis group have different scopes
-- Change preparation rules in code and rerun cleaning; do not hand-edit the CSVs or source archive
-
-## What is Retired
-
-Historical concurrency could not be obtained, but please give a shot at it if you can because I am curious if it is possible. We obtained monthly history for 93 original games, and coverage favored popular games. That collection covers 59 screened games. Those results and scripts are preserved, but neither main notebook depends on them.
-
-For the next stage, load the two final CSVs, inspect review-count distributions, and compare tags while accounting for price, release age, and group sizes.
-
-## Next Steps in the Project
-
-More data for individual games could be added to the dataset (found in `data/final`). For instance, average playtime of game per user, metacritic score, singleplayer/multiplayer/coop, game age in days (easier calculation), or estimated gross revenue (owners X game default price) (that one could be problematic because of free sales).
-
-Here are the things that should be accomplished next:
-
-- Refine Data Acquisition and Quality, removing unnecessary columns if present and stuff like that
-
-- Add any more useful data to the CSV's that is necessary/important/useful to include
-
-- Complete EDA and reusable analysis functions
-
-- Support the package creation
-
-- Build and Deploy Streamlit App
-
-- Finish the website, report, documentation, and web tutorial
-
-Most of the important information is found in the root and final directory, but I included other files for analysis context. I hope this is helpful!
+The longer acquisition history is in [docs/data_acquisition.md](docs/data_acquisition.md)
+if you need the sources, problems we ran into, or collection details.

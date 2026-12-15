@@ -91,12 +91,14 @@ class SteamClient:
     """
 
     def __init__(self, raw_dir: str | Path, *, offline: bool = False,
-                 refresh: bool = False, timeout: float = 30, retries: int = 2):
+                 refresh: bool = False, timeout: float = 30, retries: int = 2,
+                 min_interval: float = 0):
         self.raw_dir = Path(raw_dir)
         self.offline = offline
         self.refresh = refresh
         self.timeout = timeout
         self.retries = retries
+        self.min_interval = min_interval
         self._last: dict[str, float] = {}
         self.requests = 0
         self.cache_hits = 0
@@ -153,7 +155,7 @@ class SteamClient:
         with self._lock_guard:
             host_lock = self._host_locks.setdefault(url.split("/")[2], threading.Lock())
         with host_lock:
-            return self._get_locked(source, url, params, interval=interval, response_format=response_format)
+            return self._get_locked(source, url, params, interval=max(interval, self.min_interval), response_format=response_format)
 
     def _get_locked(self, source: str, url: str, params: dict | None = None,
                     *, interval: float = 1.1, response_format: str = "json") -> Snapshot:
@@ -231,6 +233,8 @@ class SteamClient:
                 status = exc.code if isinstance(exc, HTTPError) else None
                 record.update(error=str(exc), http_status=status or record.get("http_status"))
                 if isinstance(exc, HTTPError):
+                    if exc.headers.get("Retry-After"):
+                        record["retry_after"] = exc.headers["Retry-After"]
                     try:
                         record["body"] = exc.read().decode("utf-8", errors="replace")
                     finally:
@@ -239,10 +243,12 @@ class SteamClient:
                     record["body"] = body
                 stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
                 save_json(self.raw_dir / "failures" / f"{source}-{digest}-{stamp}.json", record)
-                retryable = status in {429, 500, 502, 503, 504} or (
+                # A rate limit stops the job; do not spend retries hitting it again.
+                retryable = status in {500, 502, 503, 504} or (
                     status is None and isinstance(exc, (URLError, TimeoutError)))
                 if attempt == self.retries or not retryable:
-                    raise AcquisitionError(f"{source}: {exc}", http_status=status) from exc
+                    cooldown = f"; Retry-After={record['retry_after']}" if record.get("retry_after") else ""
+                    raise AcquisitionError(f"{source}: {exc}{cooldown}", http_status=status) from exc
                 retry_after = exc.headers.get("Retry-After", "") if isinstance(exc, HTTPError) else ""
                 if retry_after and (not retry_after.isdigit() or int(retry_after) > 60):
                     raise AcquisitionError(f"{source}: retry later (Retry-After={retry_after})", http_status=status) from exc
@@ -266,13 +272,24 @@ class SteamClient:
             raise AcquisitionError(f"SteamSpy hidden/missing/mismatched appid {appid}")
         return result
 
-    def fetch_reviews(self, appid: int) -> Snapshot:
-        """Fetch first-page totals using the current API and fixed filters."""
-        inputs = json.dumps({"appid": appid, **REVIEW_FILTERS}, sort_keys=True, separators=(",", ":"))
+    def fetch_reviews(self, appid: int, *, date_range_start: int | None = None,
+                      date_range_end: int | None = None) -> Snapshot:
+        """Fetch summary counts, optionally inside inclusive UTC timestamp bounds."""
+        options = {"appid": appid, **REVIEW_FILTERS}
+        if (date_range_start is None) != (date_range_end is None):
+            raise ValueError("Supply both review-window boundaries")
+        if date_range_start is not None:
+            if date_range_start > date_range_end:
+                raise ValueError("Review-window start must precede end")
+            options.update(date_range_start=date_range_start, date_range_end=date_range_end)
+        inputs = json.dumps(options, sort_keys=True, separators=(",", ":"))
         result = self.get("reviews", REVIEWS_URL, {"input_json": inputs})
         summary = result.payload.get("response", {}).get("query_summary")
         if not isinstance(summary, dict) or "total_reviews" not in summary:
             raise AcquisitionError(f"Review totals unavailable for appid {appid}")
+        counts = [summary.get(k) for k in ("total_positive", "total_negative", "total_reviews")]
+        if any(type(n) is not int or n < 0 for n in counts) or counts[0] + counts[1] != counts[2]:
+            raise AcquisitionError(f"Invalid review counts for appid {appid}; not a zero observation")
         if "!/" in result.path:
             return Snapshot({"response": {"query_summary": summary}}, result.collected_at, result.path)
         summary_path = self.raw_dir.parent / "source_summaries" / "reviews" / Path(result.path).name
@@ -292,6 +309,9 @@ class SteamClient:
         result = self.get("players", PLAYERS_URL, {"appid": appid})
         if result.payload.get("response", {}).get("result") != 1:
             raise AcquisitionError(f"Current players unavailable for appid {appid}")
+        count = result.payload["response"].get("player_count")
+        if type(count) is not int or count < 0:
+            raise AcquisitionError(f"Invalid current-player count for appid {appid}; not a zero observation")
         return result
 
     def fetch_store_tags(self, appid: int) -> Snapshot:

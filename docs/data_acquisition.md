@@ -1,5 +1,55 @@
 # Getting the data for (W)Indie games (ha, get it?)
 
+## December 12 follow-up: expanding the collection
+
+Collection 2 started with a fresh 200-game pilot and finished December 13
+(Mountain time): 12,430 candidates, 10,000 eligible games, and 7,276 screened
+games with 115,071 tag rows. Its exports end in `2`; see the new
+section in [the cheatsheet](../cheatsheet.md). Original tables remain preserved.
+The new game columns record first-90-day review totals and their collection time.
+
+We investigated the concern that failed requests had become zeros. The ignored
+failure envelopes contained 850 Steam Charts HTTP-500 attempts (including
+repeated attempts), three Steam-search HTTP-429 attempts, three historical-rules
+HTTP-404 attempts, and one Store transport failure. These attempt counts differ
+from the distinct-game outcomes in the historical coverage audit. All 669 zero
+current-player values in the original screened dataset matched the saved
+successful player responses. This verifies what the source returned, not the
+accuracy of every source measurement. SteamSpy playtime zeros also remain
+potentially uninformative estimates.
+
+The client now validates all three review counts and their sum, rejects invalid
+player counts, and does not retry HTTP 429. The expansion collector uses paced
+requests, a known-positive review control, consecutive-failure stops, and a
+per-game resume journal. Completed games are not requested again when resuming.
+Failures stay unavailable rather than becoming zero. The saved configuration
+separates explicit reuse of old responses from a fresh collection. Custom local
+collections now accept release bounds and an early-review window
+in their own output folder. The hosted collector remains planned. The `collect_games` docstring explains
+the inputs; dates must fit the sampling frame and the pinned catalog coverage.
+
+The ownership concentration is a source limitation: 671 of 741 screened games
+have SteamSpy's `0 .. 20,000` interval. We cannot unbin or infer precise sales from
+it. First-90-day review counts provide a finer observed review measure while
+retaining the original ownership bounds. Substantial AI assistance was used for
+this implementation and investigation; new offline tests cover failures,
+checkpoint recovery, unchanged original exports, and resumable collection.
+The relevant source explanations are [SteamSpy's methodology and limitations](https://steamspy.com/about)
+and [Valve's review API, including explicit date bounds](https://partner.steamgames.com/doc/webapi/IUserReviewsService).
+
+The real pilot retained 200 eligible games from 256 candidates and exported 160
+screened games. It took 1,188 seconds and 1,134 network requests, with no
+SteamSpy, lifetime-review, first-90-day-review, or current-player failures. Six
+Store tag blocks were unavailable and two candidates had unavailable Store
+metadata; these were recorded separately. All 200 eligible games had the new
+review-window measure. The first source bundle contains 1,128 response records
+and projections, approximately 1.5 MB. A clean temporary folder rebuilt both
+version-2 CSVs byte-for-byte from just that archive, the shared audit/frame, and
+the original field definitions, with network access blocked. All original data,
+the November source archive, and the existing notebooks retained their hashes.
+The updated package also built and imported successfully from an independent
+wheel installation. Forty-eight active tests and twelve archived tests passed.
+
 **Current workflow:** see [the cheatsheet](../cheatsheet.md). This file preserves the detailed collection history, including retired experiments. The final analysis uses review-based popularity and the content-screened files in `data/final/`.
 
 This file explains how we built the dataset for our Steam indie-game project, what went wrong along the way, and what the collected data can tell us. The main 1,000-game collection was completed on November 21, 2026. Later historical-player collection and repository changes are documented below.
