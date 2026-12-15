@@ -1,0 +1,363 @@
+---
+title: "Package Reference"
+subtitle: "Functions in the `stat386_final_project` package"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: false
+execute:
+  echo: true
+  warning: false
+jupyter: python3
+---
+
+This page documents the functions a user is expected to call. They are grouped by task:
+
+1. [Load and prepare the analysis data](#load-and-prepare-the-analysis-data)
+2. [Compare tags](#compare-tags)
+3. [Make figures](#make-figures)
+4. [Rebuild or collect data](#rebuild-or-collect-data)
+
+Every function below can be imported directly from the package:
+
+```python
+from stat386_final_project import load_final_data, tag_summary, plot_tag_comparison
+```
+
+**Installation.** From the root of the cloned repository, run `uv sync`. This installs the package and its dependencies (pandas, NumPy, matplotlib, and Streamlit) into the project's environment. The project requires Python 3.14 or later.
+
+**Two datasets.** The repository contains two content-screened datasets. Collection 1 has 741 games and Collection 2 has 7,276. Both are paid indie games released on Steam from 2020 to 2025. The examples on this page use Collection 2 (`version=2`), the dataset our report and app use.
+
+```{python}
+#| echo: false
+# Find the repository root so the examples run no matter where this page is rendered from.
+from pathlib import Path
+ROOT = next(p for p in [Path.cwd(), *Path.cwd().parents] if (p / "pyproject.toml").exists())
+DATA = ROOT / "data"
+import matplotlib
+matplotlib.use("Agg")
+import pandas as pd
+pd.set_option("display.width", 120)
+pd.set_option("display.max_columns", 12)
+```
+
+---
+
+## Load and prepare the analysis data
+
+### `load_final_data`
+
+```python
+load_final_data(data_dir="data", *, version=1) -> tuple[DataFrame, DataFrame]
+```
+
+Loads the content-screened game and tag tables with correct data types. Most analyses start here.
+
+| Argument | Type | Description |
+|---|---|---|
+| `data_dir` | `str` or `Path` | The project's `data` folder, which must contain `final/`. Defaults to `"data"`, which works when running from the repository root. |
+| `version` | `int` | `1` for the original 741-game collection, `2` for the expanded 7,276-game collection. Keyword-only. |
+
+**Returns** two DataFrames:
+
+- `games`: one row per game, keyed by `appid`.
+- `tags`: one row per game–tag pair. A game usually has many rows.
+
+**What it handles for you:**
+
+- Numeric columns become numbers. Blanks stay missing (`NaN`) and are never turned into zeros.
+- `release_date` becomes a datetime.
+- List columns stored as JSON text (`developers`, `publishers`, `genres`, `quality_flags`) become Python lists.
+- Yes/no columns use pandas' nullable `"boolean"` type, so an unknown value stays unknown instead of becoming `False`.
+- Six tags spelled differently by SteamSpy and the Steam Store (e.g. "Roguelite" vs. "Rogue-lite") are merged, so each tag is counted once.
+
+**Assumptions:** the CSVs were produced by this project's cleaning step. Keep the two tables separate. Merging them directly repeats each game once per tag, which distorts any summary of games; use `tag_matrix` to combine them instead.
+
+```{python}
+from stat386_final_project import load_final_data
+
+games, tags = load_final_data(DATA, version=2)
+print(games.shape, tags.shape)
+games[["appid", "name", "release_date", "base_price_usd", "review_total"]].head(3)
+```
+
+### `drop_price_outliers`
+
+```python
+drop_price_outliers(games, tags, max_price=100.0) -> tuple[DataFrame, DataFrame]
+```
+
+Removes games priced above `max_price` from both tables.
+
+| Argument | Type | Description |
+|---|---|---|
+| `games`, `tags` | DataFrame | Tables from `load_final_data`. |
+| `max_price` | `float` | Games with an undiscounted price above this are removed. Default `100.0`. |
+
+**Returns** copies of both tables without the excluded games. A game with a missing price is kept.
+
+**Why it exists:** almost every game in our data costs under \$30. Collection 2 also contains 34 listings at exactly \$199.99, often near-identical titles from the same developer, with reviews describing them as scams. They aren't comparable to ordinary indie games, so our report and app exclude them with this explicit, reproducible rule instead of deleting rows by hand.
+
+```{python}
+from stat386_final_project import drop_price_outliers
+
+games, tags = drop_price_outliers(games, tags)
+print(f"{len(games):,} games remain; highest price is ${games['base_price_usd'].max():.2f}")
+```
+
+### `wilson_lower_bound`
+
+```python
+wilson_lower_bound(positive, total, z=1.96) -> Series
+```
+
+Scores review quality while accounting for how many reviews a game has.
+
+| Argument | Type | Description |
+|---|---|---|
+| `positive` | number, list, or Series | Positive review counts. |
+| `total` | number, list, or Series | Total review counts (positive plus negative). |
+| `z` | `float` | Standard normal critical value. `1.96` gives a 95% confidence interval. |
+
+**Returns** a Series of values between 0 and 1.
+
+The raw share of positive reviews overrates games with few reviews: one positive review out of one is 100%. The Wilson lower bound is the low end of a confidence interval for the true positive share. With many reviews the interval is narrow and the bound stays near the raw share; with few reviews it is pulled down. With $\hat p$ the positive share and $n$ the number of reviews,
+
+$$
+\text{LB} = \frac{\hat p + \dfrac{z^2}{2n} - z\sqrt{\dfrac{\hat p(1-\hat p)}{n} + \dfrac{z^2}{4n^2}}}{1 + \dfrac{z^2}{n}}
+$$
+
+A game with **zero reviews returns `NaN`**, not 0: its quality is unknown, not bad.
+
+```{python}
+from stat386_final_project import wilson_lower_bound
+
+wilson_lower_bound([1, 3, 900, 0], [1, 3, 1000, 0]).round(3)
+```
+
+### `add_review_features`
+
+```python
+add_review_features(games) -> DataFrame
+```
+
+Adds the review-based variables used throughout the analysis. Requires `review_total` and `review_positive`.
+
+**Returns** a copy of `games` (the input is not modified) with three new columns:
+
+| New column | Meaning |
+|---|---|
+| `log_reviews` | $\log(1 + \text{review\_total})$. Our main popularity measure. Review counts range from 0 to tens of thousands, so the log keeps a few hits from dominating. Adding 1 keeps games with zero reviews defined, since $\log(0)$ is undefined. |
+| `wilson_score` | `wilson_lower_bound` applied to each game. |
+| `has_10_reviews` | `True` when a game has at least 10 reviews: a simple "got noticed" indicator. |
+
+```{python}
+from stat386_final_project import add_review_features
+
+games = add_review_features(games)
+games[["review_total", "log_reviews", "wilson_score", "has_10_reviews"]].head()
+```
+
+---
+
+## Compare tags
+
+### `tag_matrix`
+
+```python
+tag_matrix(games, tags, min_games=30) -> DataFrame
+```
+
+Reshapes the tag table into **one row per game and one 0/1 column per common tag**. This is the format needed to compare games with and without a tag, to filter by tag, or as input to a model.
+
+| Argument | Type | Description |
+|---|---|---|
+| `games` | DataFrame | Sets which games appear, and their order. |
+| `tags` | DataFrame | One row per game–tag pair. |
+| `min_games` | `int` | Keep only tags on at least this many games. Comparisons based on a handful of games are mostly noise. |
+
+**Returns** a DataFrame indexed by `appid`, with tags ordered from most to least common. `1` means the game has the tag and `0` means it doesn't. A game with **no tag data at all** gets `<NA>` in every column, because whether it has the tags is unknown.
+
+Only whether a game has a tag is used. Tag vote counts are ignored, because SteamSpy votes and Steam Store tag counts are not on the same scale.
+
+```{python}
+from stat386_final_project import tag_matrix
+
+matrix = tag_matrix(games, tags, min_games=50)
+print(matrix.shape)
+matrix.iloc[:3, :6]
+```
+
+### `tag_summary`
+
+```python
+tag_summary(games, tags, min_games=30) -> DataFrame
+```
+
+Compares, for every common tag, the games that have it with the games that don't. Runs `add_review_features` automatically if needed.
+
+**Returns** one row per tag, sorted from most to least reviewed relative to games without the tag:
+
+| Column | Meaning |
+|---|---|
+| `n_games` | Games with the tag. |
+| `median_reviews`, `p75_reviews` | Median and 75th percentile of review counts among those games. |
+| `pct_10_reviews` | Share of those games with 10 or more reviews. |
+| `median_wilson` | Median Wilson score among those games with reviews. |
+| `median_price` | Median undiscounted price, to help spot price effects. |
+| `log_review_diff` | Median `log_reviews` with the tag minus median without it. |
+| `review_ratio` | `exp(log_review_diff)`: 2.0 means tagged games typically get about twice the reviews. |
+| `pct_store_tags` | Share of those games whose tags came from the Steam Store fallback rather than SteamSpy. |
+| `top_game` | The most-reviewed game with the tag. |
+
+**Caution:** this is a descriptive, unadjusted comparison. Release age, price, and tag source are all associated with review counts. Games whose tags came from the Store fallback are mostly recent releases with fewer reviews, so a high `pct_store_tags` can make a tag look less popular. Use `compare_tag` to check a result within groups. A tag carried by every game has nothing to compare against, so its ratio is `NaN`.
+
+```{python}
+from stat386_final_project import tag_summary
+
+summary = tag_summary(games, tags, min_games=50)
+summary[["tag", "n_games", "median_reviews", "review_ratio", "pct_store_tags"]].head().round(2)
+```
+
+### `compare_tag`
+
+```python
+compare_tag(games, tags, tag, by=None) -> DataFrame
+```
+
+Compares games with one tag against games without it, optionally **within groups**. Comparing within groups is a simple way to account for a variable: if the tag's pattern holds inside every release year, for example, release age doesn't explain it.
+
+| Argument | Type | Description |
+|---|---|---|
+| `games`, `tags` | DataFrame | Tables from `load_final_data`. |
+| `tag` | `str` | The tag to compare, e.g. `"Puzzle"`. |
+| `by` | `str` or `None` | A column of `games` to split by, such as a release year or price band. |
+
+**Returns** one row per (group, `has_tag`) combination with `n_games`, `median_reviews`, `pct_10_reviews`, and `median_wilson`. Without `by`, there are just two rows. Games with no tag data are left out. Check `n_games`, since medians from small groups are unstable.
+
+```{python}
+from stat386_final_project import compare_tag
+
+games["release_year"] = games["release_date"].dt.year
+by_year = compare_tag(games, tags, "Rogue-lite", by="release_year")
+by_year.pivot(index="release_year", columns="has_tag", values="pct_10_reviews").round(2)
+```
+
+---
+
+## Make figures
+
+Each plotting function returns a matplotlib `Figure` rather than displaying it. The same function then works in a notebook, saved as an image for the report (`fig.savefig("name.png")`), or in the Streamlit app (`st.pyplot(fig)`), so figures look the same everywhere.
+
+### `plot_review_distribution`
+
+```python
+plot_review_distribution(games) -> Figure
+```
+
+Histogram of review counts on a log scale, with the median marked. Requires `review_total`.
+
+```{python}
+from stat386_final_project import plot_review_distribution
+
+fig = plot_review_distribution(games)
+```
+
+### `plot_tag_comparison`
+
+```python
+plot_tag_comparison(summary, top_n=10) -> Figure
+```
+
+Dot plot of the `top_n` tags most and least associated with review counts, from the output of `tag_summary`. Each dot shows the `review_ratio` on a log axis, so 2× and ½× sit the same distance from 1×. Hollow dots mark tags with a high share of Store-sourced tags, as a reminder that part of their result may reflect the data source.
+
+```{python}
+from stat386_final_project import plot_tag_comparison
+
+fig = plot_tag_comparison(summary, top_n=8)
+```
+
+### `plot_reviews_vs`
+
+```python
+plot_reviews_vs(games, column) -> Figure
+```
+
+Scatterplot of log reviews against a numeric column, such as `"base_price_usd"` or `"days_since_release"`, with a line through the median in bins. Values beyond the 99th percentile are hidden, and the title says how many. Requires `add_review_features` first; raises `ValueError` if it hasn't been run or if `column` doesn't exist.
+
+```{python}
+from stat386_final_project import plot_reviews_vs
+
+fig = plot_reviews_vs(games, "base_price_usd")
+```
+
+---
+
+## Rebuild or collect data
+
+These functions reproduce our datasets or collect new ones. Rebuilding works entirely offline from the saved API responses in `data/source/`. Collecting new data makes live requests and takes hours, because requests are paced to respect each API's rate limits.
+
+### Rebuild our datasets (offline)
+
+From the repository root:
+
+```powershell
+# Collection 1 (741 games): check the saved sample, then rebuild the final tables
+uv run python -m stat386_final_project acquire
+uv run python -m stat386_final_project clean
+
+# Collection 2 (7,276 games): rebuild the 2-suffixed tables from the saved archive
+uv run python -m stat386_final_project.collect2 --offline
+```
+
+The same steps are available as functions:
+
+| Function | Purpose |
+|---|---|
+| `acquire_data(data_dir="data", *, offline=True)` | Checks Collection 1's frozen sample against the saved responses. Returns the collection audit. |
+| `prepare_analysis_data(data_dir="data")` | Rebuilds Collection 1's final tables under `data/final/` with no network requests. Returns the content-screening summary. |
+| `rebuild_collection2(data_dir="data")` | Rebuilds Collection 2's tables (`games2.csv`, `game_tags2.csv`) from the saved archive, offline. |
+
+### Collect your own sample: `collect_games`
+
+```python
+collect_games(frame_path, output_dir, *, target=200, limit=None, seed=386,
+              release_start="2020-01-01", release_end="2025-12-31",
+              review_window_days=90, mode="fresh", saved_archive=None,
+              interval=1.5) -> dict
+```
+
+Collects a **new random sample of paid indie games for a release-date window you choose**, in its own folder, without touching the team's data.
+
+| Argument | Description |
+|---|---|
+| `frame_path` | The sampling frame, `data/supporting/sampling_frame.json`. Requested dates must fall within its coverage (2020–2025). |
+| `output_dir` | An empty folder for a new run, or an existing run's folder to resume it. |
+| `target` | Number of eligible games to collect, before content screening. |
+| `limit` | Stop after this many in this run. Use a small limit for a trial, then raise it to resume. |
+| `seed` | Random seed for the order candidates are checked in. |
+| `release_start`, `release_end` | Inclusive `YYYY-MM-DD` release-date bounds. |
+| `review_window_days` | Also counts each game's reviews in its first N days after release. |
+| `interval` | Minimum seconds between requests to each host (at least 1.1). |
+
+**Returns** the collection audit: whether it completed, why it stopped, and counts by source. The CSVs are written inside `output_dir`. Failed requests stay missing rather than becoming zeros, and a rate limit stops the run and saves progress so it can be resumed.
+
+For example, a 100-game trial sample of games released in 2023:
+
+```python
+from stat386_final_project import collect_games
+
+audit = collect_games("data/supporting/sampling_frame.json", "my_2023_sample",
+                      target=100, release_start="2023-01-01", release_end="2023-12-31")
+```
+
+The output folder uses the same layout as the project's `data` folder, so the analysis functions work on it directly:
+
+```python
+games, tags = load_final_data("my_2023_sample", version=2)
+```
+
+### Lower-level functions
+
+Advanced users can call the pieces of the pipeline directly: `SteamClient` (cached, rate-limited API client), `build_frame`, `collect_study`, `clean_game`, `parse_release_date`, `parse_owner_range`, `validate_tables`, `prepare_safe_tables`, and `bundle_snapshots`. Each has a docstring explaining its inputs and outputs; view it with `help(function_name)`.
