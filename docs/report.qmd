@@ -113,13 +113,17 @@ TODO: Cleaning and analysis methods.
 
 ```{python}
 #| echo: false
-#| fig-cap: "Distribution of review counts (log scale)."
+#| fig-cap: "Distribution of review counts (log scale used to condense the information presented)."
 fig = plot_review_distribution(games)
 ```
 
+<!--
 TODO: Describe the distribution (median, share with zero reviews) and why we use medians and a log scale.
+-->
 
-### Price and release age
+The above graph shows that a vast majority of indie games get very few reviews. Only 230 of the games in the dataset (around 3.16%) have over 1,000 reviews, and a mere 40 games (around 0.55%) have over 10,000 reviews. For reference, the biggest game on Steam (Counter-Strike 2) has over 10,000,000 reviews [as shown on its Steam page](https://store.steampowered.com/app/730/CounterStrike_2/#app_reviews_hash), while a typical indie game tends to get closer to 7 reviews (we opted to use the median rather than the mean because there are some very large outliers). Nevertheless, a majority of the indie games from our dataset have no reviews at all (962 games, around 13.22%), which shows that there is a large amount of indie games on Steam that get very little attention.
+
+### Price and number of reviews
 
 ```{python}
 #| echo: false
@@ -127,7 +131,10 @@ TODO: Describe the distribution (median, share with zero reviews) and why we use
 fig = plot_reviews_vs(games, "base_price_usd")
 ```
 
+<!--
 TODO: Describe how reviews relate to price (and age, if you add that figure). This is why the question accounts for both.
+-->
+Interestingly, it appears that there is a positive correlation between an indie game's price and the number of reviews it receives. 
 
 ### Tags associated with more and fewer reviews
 
