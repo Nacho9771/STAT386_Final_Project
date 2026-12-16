@@ -1,0 +1,92 @@
+---
+title: "EDA for Final Project"
+author: "Brock Steenblik"
+format:
+  html:
+    toc: true
+    code-fold: false
+execute:
+  warning: false
+  message: false
+---
+
+```{python}
+# Load the final dataset from our code in features.py
+from stat386_final_project.features import load_final_data
+
+games, tags = load_final_data("data", version=2)
+```
+
+```{python}
+# Ensure that the datasets are the right type of data
+print(type(tags))
+print(type(games))
+
+print(f"{len(games):,} games and {len(tags):,} game–tag rows")
+```
+
+```{python}
+# Get an idea for the shape of the datasets as well as what information is contained in them
+print(f"Games dataframe shape: {games.shape}")
+print(f"Tags dataframe shape: {tags.shape}")
+
+print(f"\nColumns within games dataframe: \n{games.columns}")
+print(f"\nColumns within tags dataframe: \n{tags.columns}")
+```
+
+```{python}
+# Display the first few rows of the games dataframe
+games.head()
+```
+
+```{python}
+# Display the first few rows of the tags dataframe
+tags.head()
+```
+
+```{python}
+# See which columns in games dataframe are missing data 
+print(games.isna().sum())
+```
+
+```{python}
+# See what games do not have certain values
+
+print(f"\nNumber of free games: {len(games[games["is_free"] == True])}")
+print(f"Percentage of free games: {len(games[games["is_free"] == True])/len(games)}")
+
+print(f"\nNumber of games on sale: {len(games[games["discount_percent"] != 0])}")
+print(f"Percentage of games on sale: {len(games[games["discount_percent"] != 0])/len(games)}")
+
+print(f"\nNumber of games with no votes: {len(games[games["review_total"] == 0])}")
+print(f"Percentage of games with no votes: {len(games[games["review_total"] == 0])/len(games)}")
+
+print(f"\nNumber of games with no owners (lower): {len(games[games["owners_lower"] == 0])}")
+print(f"Percentage of games with no owners (lower): {len(games[games["owners_lower"] == 0])/len(games)}")
+
+print(f"\nNumber of games with around 20,000 owners (higher): {len(games[games["owners_upper"] == 20000])}")
+print(f"Percentage of games with around 20,000 owners (higher): {len(games[games["owners_upper"] == 20000])/len(games)}")
+
+print(f"\nNumber of games with no current players: {len(games[games["players_current"] == 0])}")
+print(f"Percentage of games with no current players: {len(games[games["players_current"] == 0])/len(games)}")
+```
+
+```{python}
+import pandas as pd
+grouped = pd.merge(
+    tags, games,
+    on = "appid", how = "left",
+    validate = "many_to_one"
+)
+grouped
+```
+
+```{python}
+# Get a feel for the data through Pandas Grouping
+
+tags.groupby("tag", as_index = False).agg(
+    Total_Votes = ("votes", "size")
+).sort_values("Total_Votes", ascending=False)
+```
+
+At a glance, it looks like the biggest tags are much more general descriptors (such as Action or Adventure) whereas the least voted-on tags are incredibly specific (such as Wolves or Samurai).
