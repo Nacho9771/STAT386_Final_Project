@@ -1,0 +1,58 @@
+# =============================================================================
+# Quarto website configuration
+#
+# This file turns the docs/ folder into a website. Each .qmd file listed under
+# `render:` becomes one page.
+#
+# PREVIEW the site on your computer (from the project root):
+#     uv run quarto preview docs
+#
+# PUBLISH it to GitHub Pages (from the project root):
+#     uv run quarto publish gh-pages docs
+#
+# Publishing builds the site, runs all the Python code on its pages, and pushes
+# the result to a branch called gh-pages. The first time, the repo owner must
+# also go to Settings > Pages and choose "Deploy from a branch" > gh-pages.
+# =============================================================================
+
+project:
+  type: website
+  output-dir: _site          # built site goes in docs/_site (ignored by Git)
+  render:                    # only these pages are built; other files in docs/ are left alone
+    - index.qmd
+    - report.qmd
+    - tutorial.qmd
+    - reference.qmd
+
+website:
+  title: "Indie Game Tags on Steam"
+  site-url: "https://nacho9771.github.io/STAT386_Final_Project/"
+  repo-url: "https://github.com/Nacho9771/STAT386_Final_Project"
+  navbar:
+    left:
+      - href: index.qmd
+        text: Home
+      - href: report.qmd
+        text: Report
+      - href: tutorial.qmd
+        text: Tutorial
+      - href: reference.qmd
+        text: Package Reference
+      - href: "https://stat386finalproject-dqy2rrbgnpm4ffbueappvjb.streamlit.app/"
+        text: App
+    right:
+      - icon: github
+        href: "https://github.com/Nacho9771/STAT386_Final_Project"
+        aria-label: GitHub repository
+  page-footer:
+    center: "STAT 386 Final Project, Fall 2026 · Andrew Givens, Brock Steenblik, Connor Gordon"
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+
+execute:
+  echo: true          # show code on pages
+  warning: false      # hide library warnings
+  freeze: false       # re-run code every time the site is built, so results are current

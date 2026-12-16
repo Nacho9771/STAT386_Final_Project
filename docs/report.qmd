@@ -1,0 +1,221 @@
+---
+title: "Technical Report"
+subtitle: "Community tags and review-based popularity among indie games on Steam"
+author: "Andrew Givens, Brock Steenblik, and Connor Gordon"
+date: "December 16, 2026"
+jupyter: python3
+---
+
+<!--
+  ===========================================================================
+  REPORT SKELETON: HOW TO USE THIS FILE
+
+  - Each section below has a guidance note (in comments like this one, which
+    don't appear on the website) saying what to write and where to find it.
+  - Replace every line that starts with "TODO" with real text.
+  - The {python} code blocks already make the main figures from our package.
+    They run when the site is built, so the figures always match the data.
+  - The assignment wants a connected narrative for a reader who hasn't
+    followed our work: explain choices and results, don't just show output.
+  - Preview your changes: uv run quarto preview docs   (from the project root)
+
+  Owners: Connor = Introduction, Data, Methods, Limitations.
+          Brock  = Results, Answer.     Everyone = Contributions, AI use.
+  ===========================================================================
+-->
+
+```{python}
+#| echo: false
+# Setup (hidden on the page): load the data the same way as the app and tutorial,
+# so every number in the report matches.
+from pathlib import Path
+import pandas as pd
+from stat386_final_project import (load_final_data, drop_price_outliers, add_review_features,
+                                   tag_summary, compare_tag, plot_review_distribution,
+                                   plot_tag_comparison, plot_reviews_vs)
+
+ROOT = next(p for p in [Path.cwd(), *Path.cwd().parents] if (p / "pyproject.toml").exists())
+games, tags = load_final_data(ROOT / "data", version=2)
+n_collected = len(games)
+games, tags = drop_price_outliers(games, tags)
+games = add_review_features(games)
+games["release_year"] = games["release_date"].dt.year
+summary = tag_summary(games, tags, min_games=50)
+```
+
+## Introduction
+
+<!--
+  OWNER: Connor
+  WHAT TO WRITE (2–4 paragraphs):
+  - The motivating question (copy it from the home page).
+  - Why it matters: thousands of indie games, most barely noticed; tags shape
+    how players find games.
+  - Why "popularity" (review counts) instead of "success": success depends on
+    each studio's investment, which we can't observe (Andrew's point on Discord).
+  - Scope: paid indie games, released 2020–2025, content-screened.
+  SOURCES: docs/FinalProjectProgressUpdate.qmd ("Introduction").
+-->
+
+TODO: Introduction.
+
+## Data
+
+<!--
+  OWNER: Connor
+  WHAT TO WRITE:
+  - Sources and what each provided (Steam Store API, reviews API, SteamSpy,
+    Store pages for fallback tags), with links, plus the reference catalog.
+  - How games were sampled (random order from the frozen catalog, seed 386)
+    and why (avoid favoring already-popular games).
+  - Collection dates; Collection 1 (741) vs. Collection 2 (7,276).
+  - Unit of observation and the two tables; link the data dictionary.
+  - Ethical considerations: content screening, no personal data, source terms.
+  SOURCES: docs/data_acquisition.md, docs/FinalProjectProgressUpdate.qmd
+  ("History of the Project", "Data and Acquisition"), cheatsheet.md.
+-->
+
+TODO: Data sources and acquisition.
+
+Our analysis uses Collection 2: `{python} f"{n_collected:,}"` content-screened games, of which `{python} f"{len(games):,}"` remain after removing price outliers (see Methods).
+
+## Methods
+
+<!--
+  OWNER: Connor (cleaning), Brock (analysis approach)
+  WHAT TO WRITE:
+  - Cleaning decisions: missing values kept missing (not zero), joins by appid,
+    the six tag spellings unified, and the $100 price rule (34 listings at
+    exactly $199.99 from a few developers, reviews calling them scams; Andrew
+    spotted the first two by hand, which led to the rule).
+  - Popularity measure: log(1 + reviews); why the log; why not SteamSpy owners
+    (most games fall in its lowest 0–20,000 range).
+  - Wilson lower bound for review quality (one sentence plus the reason).
+  - Tags: only tags on 50+ games are compared; why.
+  - How we "account for" age and price: comparing within release years and
+    price ranges (compare_tag), and why tag source matters (Store-fallback
+    games are mostly recent with fewer reviews).
+  SOURCES: docs/reference.qmd (function explanations), docs/data_acquisition.md.
+-->
+
+TODO: Cleaning and analysis methods.
+
+## Results
+
+<!--
+  OWNER: Brock
+  WHAT TO WRITE: for each figure, 2–4 sentences on what it shows and how it
+  relates to the question. Add or swap figures from the EDA as needed. Every
+  figure needs a sentence explaining it; don't leave a chart unexplained.
+-->
+
+### Most indie games get very few reviews
+
+```{python}
+#| echo: false
+#| fig-cap: "Distribution of review counts (log scale)."
+fig = plot_review_distribution(games)
+```
+
+TODO: Describe the distribution (median, share with zero reviews) and why we use medians and a log scale.
+
+### Price and release age
+
+```{python}
+#| echo: false
+#| fig-cap: "Reviews versus undiscounted price. The black line follows the median within price bins."
+fig = plot_reviews_vs(games, "base_price_usd")
+```
+
+TODO: Describe how reviews relate to price (and age, if you add that figure). This is why the question accounts for both.
+
+### Tags associated with more and fewer reviews
+
+```{python}
+#| echo: false
+#| fig-cap: "Tags with the largest unadjusted differences in typical review counts. Hollow dots mark tags whose games often used Store-fallback tags."
+fig = plot_tag_comparison(summary, top_n=10)
+```
+
+TODO: Which tags stand out, in each direction? Note these are unadjusted.
+
+### Do the tag differences hold within release years and price ranges?
+
+```{python}
+#| echo: false
+# Example: one tag within release years. Change the tag, or add more tags,
+# to support the main findings. The app does this interactively.
+tag = "Rogue-lite"
+by_year = compare_tag(games, tags, tag, by="release_year")
+table = by_year.pivot(index="release_year", columns="has_tag", values="pct_10_reviews")
+table.columns = [f"Without {tag}", f"With {tag}"]
+(table * 100).round(0).rename_axis("Release year")
+```
+
+TODO: Explain what the within-group comparisons show for the main tags. Do the patterns hold up after accounting for age and price?
+
+## Answer to our question
+
+<!--
+  OWNER: Brock (with everyone reviewing)
+  WHAT TO WRITE: a direct, 1–2 paragraph answer to the motivating question,
+  supported by the results above. Say which tags are associated with more and
+  fewer reviews, whether that holds after accounting for age and price, and
+  how confident we are. Associations, not causes.
+-->
+
+TODO: Direct answer.
+
+## Limitations
+
+<!--
+  OWNER: Connor
+  WHAT TO WRITE (bullets are fine):
+  - Reviews are not sales; only some buyers leave reviews.
+  - SteamSpy owner ranges too coarse to use.
+  - Tag source differs by game and is linked to release date.
+  - Current snapshot: prices, tags, and reviews are as of collection, not launch.
+  - Reference catalog is not a census of all indie games; content screening
+    changes the population.
+  - Associations only; tags, genre, budget, and marketing are intertwined.
+  - Historical player counts could not be obtained (summarize the attempts).
+-->
+
+TODO: Limitations.
+
+## Next steps
+
+<!--
+  WHAT TO WRITE: 3–5 realistic extensions, e.g. regression models with
+  controls; an event study of sales/discounts using price histories and
+  dated reviews; tag "competition" (how crowded a tag is across all of
+  Steam, via SteamSpy's tag endpoint); a hosted version of collect_games.
+-->
+
+TODO: Next steps.
+
+## Contributions
+
+<!-- EVERYONE: each person checks and edits their own entry. -->
+
+- **Connor Gordon:** TODO (e.g. data acquisition and both collections, cleaning and content screening, acquisition documentation, website and report sections).
+- **Andrew Givens:** TODO (e.g. analysis and visualization modules, tests, tag-source and price-outlier findings, Streamlit app, package documentation, tutorial).
+- **Brock Steenblik:** TODO (e.g. research question, exploratory data analysis, results and answer sections).
+
+## Use of AI assistance
+
+<!--
+  EVERYONE: the syllabus asks us to document substantial AI use: which tool,
+  what role it played, what we accepted, changed, or rejected, and how we
+  verified the result. Each person should add their own part.
+-->
+
+TODO: Describe which AI tools each of us used, for what, and how we verified the results (for example, unit tests, checking outputs against the data, and rendering the tutorial from a fresh environment).
+
+## References
+
+<!-- Cite data sources and any outside material referenced above. -->
+
+- Steam Store API and Steam Web API (`IUserReviewsService`). Valve Corporation. <https://partner.steamgames.com/doc/webapi/IUserReviewsService>
+- SteamSpy API. <https://steamspy.com/api.php>
+- TODO: Reference catalog used for sampling (name, publisher, date, link).

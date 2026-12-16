@@ -77,42 +77,61 @@ def plot_tag_comparison(summary: pd.DataFrame, top_n: int = 10) -> plt.Figure:
     Returns
     -------
     Figure
-        One dot per tag at its ``review_ratio`` on a log axis, so 2x and
-        0.5x sit the same distance from the reference line at 1x. Labels
-        include each tag's number of games.
+        One row per tag. The dot shows how many reviews games with the tag
+        typically get compared with games without it (1x = the same). The
+        axis is logarithmic, so 2x and 0.5x sit the same distance from 1x.
+        Labels give the tag and its number of games; the ratio is printed
+        next to each dot.
 
     Notes
     -----
     The ratios are unadjusted (see ``tag_summary``). Tags with a high share
     of Store-sourced tags are drawn hollow as a reminder that part of their
-    result may reflect the data source.
+    result may reflect the data source rather than the tag.
     """
     ranked = summary.sort_values("review_ratio")
     shown = pd.concat([ranked.head(top_n), ranked.tail(top_n)]).drop_duplicates("tag")
     overall_store = 0.29
-    flagged = shown["pct_store_tags"] > overall_store + 0.10
+    flagged = (shown["pct_store_tags"] > overall_store + 0.10).to_numpy()
+    ratio = shown["review_ratio"].to_numpy()
+    above = ratio >= 1
 
-    fig, ax = plt.subplots(figsize=(8, 0.32 * len(shown) + 1.5))
+    fig, ax = plt.subplots(figsize=(9, 0.34 * len(shown) + 2.2))
     y = np.arange(len(shown))
-    colors = np.where(shown["review_ratio"] >= 1, ACCENT, NEGATIVE)
-    ax.hlines(y, 1, shown["review_ratio"], color=MUTED, linewidth=1)
-    ax.scatter(shown["review_ratio"][~flagged], y[~flagged.to_numpy()],
-               color=colors[~flagged.to_numpy()], s=45, zorder=3)
-    ax.scatter(shown["review_ratio"][flagged], y[flagged.to_numpy()],
-               facecolors="white", edgecolors=colors[flagged.to_numpy()], s=45, zorder=3,
-               label="Over 39% Store-sourced tags")
+    colors = np.where(above, ACCENT, NEGATIVE)
+    ax.hlines(y, 1, ratio, color=MUTED, linewidth=1)
+    ax.scatter(ratio[~flagged], y[~flagged], color=colors[~flagged], s=50, zorder=3)
+    ax.scatter(ratio[flagged], y[flagged], facecolors="white", edgecolors=colors[flagged],
+               linewidths=1.5, s=50, zorder=3)
     ax.axvline(1, color="black", linewidth=0.8)
+
+    # Print each ratio beside its dot, on the outside of the line.
+    for yi, r, up in zip(y, ratio, above):
+        ax.annotate(f"{r:.1f}×", (r, yi), xytext=(8 if up else -8, 0), textcoords="offset points",
+                    ha="left" if up else "right", va="center", fontsize=9, color="#333333")
 
     ax.set_xscale("log")
     ax.xaxis.set_minor_locator(NullLocator())
-    ax.set_xticks([0.25, 0.5, 1, 2, 4, 8], ["0.25×", "0.5×", "1×", "2×", "4×", "8×"])
-    ax.set_yticks(y, [f"{t} ({n})" for t, n in zip(shown["tag"], shown["n_games"])])
-    ax.set_xlabel("Median reviews with the tag vs. without (unadjusted)")
-    ax.set_title("Tags most and least associated with review counts", loc="left")
-    if flagged.any():
-        ax.legend(loc="lower right", frameon=False)
+    ax.set_xticks([0.25, 0.5, 1, 2, 4, 8], ["¼×", "½×", "1×\n(same)", "2×", "4×", "8×"])
+    ax.set_xlim(0.18, 12)
+    ax.set_yticks(y, [f"{t} ({n} games)" for t, n in zip(shown["tag"], shown["n_games"])])
+
+    # Direction labels above the plot so readers know which side is which.
+    # x is in data units (just either side of 1x); y is in axes units (just above the top).
+    ax.text(1.06, 1.01, "More reviews →", transform=ax.get_xaxis_transform(),
+            ha="left", va="bottom", color=ACCENT, fontsize=10, fontweight="bold")
+    ax.text(0.94, 1.01, "← Fewer reviews", transform=ax.get_xaxis_transform(),
+            ha="right", va="bottom", color=NEGATIVE, fontsize=10, fontweight="bold")
+
+    ax.set_xlabel("Typical reviews for games with the tag, compared with games without it")
+    fig.suptitle("Games with these tags typically get more, or fewer, reviews than games without them",
+                 x=0.02, ha="left", fontsize=12)
+    note = (f"Top and bottom {top_n} of {len(summary)} tags. Unadjusted for price, age, or tag source. "
+            "Hollow dot = many of these games' tags came from the Steam Store fallback, "
+            "which is linked to fewer reviews.")
+    fig.text(0.02, 0.01, note, fontsize=8, color="#555555", wrap=True)
     _clean_axes(ax)
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0.05, 1, 0.97))
     return fig
 
 

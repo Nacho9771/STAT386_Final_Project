@@ -1,0 +1,152 @@
+---
+title: "Tutorial: Compare Steam Tags with Our Package"
+subtitle: "From installation to a tag comparison that accounts for release age"
+jupyter: python3
+---
+
+<!--
+  TUTORIAL PAGE
+  The assignment requires a tutorial that walks a new user through installing
+  the package and completing a meaningful task, with code that actually runs
+  when the site is built. Every {python} block below runs during rendering,
+  so the output you see on the published page is real.
+-->
+
+This tutorial shows how to install the `stat386_final_project` package and use it to answer a question about indie games on Steam:
+
+> **Which community tags go with more reviews, and does that still hold after accounting for how long games have been out?**
+
+It takes about 10 minutes. You'll need [Git](https://git-scm.com/), [uv](https://docs.astral.sh/uv/), and an editor that runs Python notebooks (such as Positron or VS Code). For a description of every function, see the [package reference](reference.qmd).
+
+## Step 1: Install the package
+
+The package and the data both live in our GitHub repository. Clone it, then let `uv` install the package and its dependencies into a project environment:
+
+```powershell
+git clone https://github.com/Nacho9771/STAT386_Final_Project.git
+cd STAT386_Final_Project
+uv sync
+```
+
+`uv sync` reads `pyproject.toml` and `uv.lock`, so you get the same versions we used. The project requires Python 3.14 or later; uv downloads it if you don't have it.
+
+To follow along, create a notebook in the repository folder and select the kernel from the project's `.venv`. (If Python can't find `stat386_final_project`, the notebook is using a different Python.)
+
+## Step 2: Load the data
+
+`load_final_data` reads the game and tag tables with the right data types. We use the larger Collection 2 (`version=2`).
+
+```{python}
+#| echo: false
+# Not shown on the page: find the repository root so this tutorial runs no matter
+# which folder it's rendered from. In your own notebook at the repository root,
+# you can just write load_final_data(version=2).
+from pathlib import Path
+ROOT = next(p for p in [Path.cwd(), *Path.cwd().parents] if (p / "pyproject.toml").exists())
+import pandas as pd
+pd.set_option("display.width", 110)
+```
+
+```{python}
+from stat386_final_project import load_final_data
+
+games, tags = load_final_data(ROOT / "data", version=2)
+
+print(f"{len(games):,} games and {len(tags):,} game–tag rows")
+```
+
+There are two tables because they describe different things. `games` has one row per game, and `tags` has one row for each tag on each game, so a game with 15 tags has 15 rows there. Keep them separate; the package's functions combine them correctly when needed.
+
+```{python}
+tags.head()
+```
+
+## Step 3: Clean and prepare
+
+Two quick steps. First, remove a small group of unusual listings: a few dozen games priced at exactly \$199.99, mostly near-identical titles with reviews calling them scams. Ordinary indie games in our data cost under \$55.
+
+```{python}
+from stat386_final_project import drop_price_outliers
+
+games, tags = drop_price_outliers(games, tags)
+print(f"{len(games):,} games remain")
+```
+
+Second, add the review-based variables the analysis uses:
+
+```{python}
+from stat386_final_project import add_review_features
+
+games = add_review_features(games)
+games[["name", "review_total", "log_reviews", "wilson_score", "has_10_reviews"]].head()
+```
+
+- **`log_reviews`** is $\log(1 + \text{reviews})$, our popularity measure. Review counts are extremely skewed, so the log keeps a few hit games from dominating.
+- **`wilson_score`** measures review quality while accounting for how many reviews a game has, so one positive review out of one doesn't count as a perfect score.
+- **`has_10_reviews`** marks games that got at least some attention.
+
+## Step 4: Look at the outcome
+
+Before comparing tags, look at what we're comparing. Every plotting function returns a figure, which displays below:
+
+```{python}
+from stat386_final_project import plot_review_distribution
+
+fig = plot_review_distribution(games)
+```
+
+Most games get very few reviews. That's why we compare **medians** and use a log scale: an average would be pulled up by a handful of hits.
+
+## Step 5: Compare every common tag
+
+`tag_summary` compares, for each tag on at least `min_games` games, the games that have the tag with the games that don't:
+
+```{python}
+from stat386_final_project import tag_summary
+
+summary = tag_summary(games, tags, min_games=50)
+summary[["tag", "n_games", "median_reviews", "review_ratio", "pct_store_tags"]].head(8).round(2)
+```
+
+A `review_ratio` of 3 means games with the tag typically get about three times the reviews of games without it. The chart shows the tags at both ends:
+
+```{python}
+from stat386_final_project import plot_tag_comparison
+
+fig = plot_tag_comparison(summary, top_n=8)
+```
+
+**These comparisons are unadjusted.** A tag could look popular simply because games with it tend to be older (more time to collect reviews) or pricier. The next step checks that.
+
+## Step 6: Check one tag within release years
+
+`compare_tag` compares games with and without one tag, optionally **within groups**. Comparing within each release year means we only compare games that have had about the same amount of time to collect reviews. Let's check *Rogue-lite*:
+
+```{python}
+from stat386_final_project import compare_tag
+
+games["release_year"] = games["release_date"].dt.year
+by_year = compare_tag(games, tags, "Rogue-lite", by="release_year")
+
+# One row per year: share of games with 10+ reviews, with and without the tag
+table = by_year.pivot(index="release_year", columns="has_tag", values="pct_10_reviews")
+table.columns = ["Without Rogue-lite", "With Rogue-lite"]
+(table * 100).round(0)
+```
+
+```{python}
+#| echo: false
+# Report the result in a sentence, computed from the table above.
+ahead = int((table["With Rogue-lite"] > table["Without Rogue-lite"]).sum())
+```
+
+Rogue-lite games reached 10 or more reviews more often than other games in **`{python} ahead` of `{python} len(table)`** release years. Because the pattern holds within years, release age doesn't explain it away. The same function can split by any column, such as a price band (`by="price_band"` after you create one) or tag source (`by="tag_source"`).
+
+## Try it yourself
+
+- Change `"Rogue-lite"` to another tag from the summary table, such as `"Puzzle"` or `"Story Rich"`.
+- Use `reviews_first_90_days` (reviews in each game's first 90 days) instead of total reviews, which gives every game the same time window.
+- Explore the same comparisons interactively in our **[Streamlit app](https://stat386finalproject-dqy2rrbgnpm4ffbueappvjb.streamlit.app/)**.
+- Collect your own sample for a different release window with `collect_games`; see the [package reference](reference.qmd#collect-your-own-sample-collect_games).
+
+Remember that these are associations, not causes: a tag going with more reviews doesn't mean adding the tag would bring more reviews.
