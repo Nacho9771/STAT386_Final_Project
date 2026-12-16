@@ -1,0 +1,42 @@
+---
+title: "Which Tags Go with Popular Indie Games on Steam?"
+subtitle: "A STAT 386 data science project"
+toc: false
+---
+
+<!--
+  HOME PAGE
+  This is the first page graders see. It should say what the project asks,
+  why it matters, and link to everything else. Edit the text freely.
+-->
+
+Thousands of indie games are released on Steam every year, and most of them are barely noticed. Steam lets players label games with **community tags** such as *Puzzle*, *Rogue-lite*, or *Story Rich*. We built our own dataset of indie games to ask:
+
+> **Among paid, content-screened indie games released on Steam from 2020 to 2025, how are community tags associated with review-based popularity, accounting for release age and price?**
+
+Steam does not publish sales, so we measure popularity by **number of reviews**. We also account for how long each game has been out and what it costs, because both are associated with review counts. Our results describe associations, not causes.
+
+## Explore the project
+
+|   |   |
+|---|---|
+| 📄 **[Technical report](report.qmd)** | The full analysis: data, methods, findings, and limitations |
+| 📊 **[Interactive app](https://stat386finalproject-dqy2rrbgnpm4ffbueappvjb.streamlit.app/)** | Filter games by price, year, and tag source, and compare any tag yourself |
+| 🧭 **[Tutorial](tutorial.qmd)** | Install our Python package and run a tag comparison step by step |
+| 📚 **[Package reference](reference.qmd)** | Every public function: purpose, arguments, returns, and examples |
+| 💻 **[GitHub repository](https://github.com/Nacho9771/STAT386_Final_Project)** | All code, data, and documentation |
+
+## The data
+
+We collected the data ourselves from the Steam Store API, the Steam reviews API, and SteamSpy, starting from a random sample of indie games in a public reference catalog.
+
+- **[games2.csv](https://github.com/Nacho9771/STAT386_Final_Project/blob/main/data/final/games2.csv)**: one row per game (7,276 games), with price, release date, review counts, and more
+- **[game_tags2.csv](https://github.com/Nacho9771/STAT386_Final_Project/blob/main/data/final/game_tags2.csv)**: one row per game–tag pair
+- **[data_dictionary2.json](https://github.com/Nacho9771/STAT386_Final_Project/blob/main/data/final/data_dictionary2.json)**: what every column means
+- **[Data acquisition details](https://github.com/Nacho9771/STAT386_Final_Project/blob/main/docs/data_acquisition.md)**: sources, collection dates, cleaning decisions, and problems we ran into
+
+The original 741-game collection (`games.csv`, `game_tags.csv`) is also in the repository. Both datasets can be rebuilt offline from the saved API responses; see the [package reference](reference.qmd#rebuild-or-collect-data).
+
+## Team
+
+Andrew Givens, Brock Steenblik, and Connor Gordon. See the [report](report.qmd#contributions) for each member's contributions.

@@ -35,8 +35,6 @@ from stat386_final_project import load_final_data, tag_summary, plot_tag_compari
 from pathlib import Path
 ROOT = next(p for p in [Path.cwd(), *Path.cwd().parents] if (p / "pyproject.toml").exists())
 DATA = ROOT / "data"
-import matplotlib
-matplotlib.use("Agg")
 import pandas as pd
 pd.set_option("display.width", 120)
 pd.set_option("display.max_columns", 12)
