@@ -147,7 +147,9 @@ fig = plot_tag_comparison(summary, top_n=10)
 <!--
 TODO: Which tags stand out, in each direction? Note these are unadjusted.
 -->
+The above graph shows an unadjusted summary of which tags tend to be more or less popular within the realm of indie games on Steam. An interesting detail to note is that some of the least popular indie game tags from the graph are from incredibly popular genres such as Hero Shooters (which include games like [Marvel Rivals](https://store.steampowered.com/app/2767030/Marvel_Rivals/) and [Team Fortress 2](https://store.steampowered.com/app/440/Team_Fortress_2/)), Third-Person Shooters (such as [Warframe](https://store.steampowered.com/app/230410/Warframe/)), and 2D Fighters (such as [Street Fighter 6](https://store.steampowered.com/app/1364780/Street_Fighter_6/)). Although some of the unpopular listed genres are somewhat niche (such as the Runner genre), it seems that indie games within already popular genres may get passed by simply because those genre niches are already filled.
 
+Among the successful tags, it seems like many of them share a quality of having artistic creativity (such as with the Great Soundtrack, Narrative, or Beautiful tags) or catering to a certain tone/mood (such as with the Wholesome and Cozy tags). Some tags also point towards certain genres that may not currently be as popular outside of non-indie spaces, as shown with the Roguelike Deckbuilder tag (which may not be well-known as a genre outside of gaming spaces) or Turn-Based (which definitely is a popular genre, though likely less so in Triple-A spaces). This suggests that indie games that *can* fill unique and underrepresented niches may draw more attention than indie games that do not.
 
 ### Do the tag differences hold within release years and price ranges?
 
