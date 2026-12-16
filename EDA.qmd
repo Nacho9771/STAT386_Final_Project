@@ -89,4 +89,4 @@ tags.groupby("tag", as_index = False).agg(
 ).sort_values("Total_Votes", ascending=False)
 ```
 
-At a glance, it looks like the biggest tags are much more general descriptors (such as Action or Adventure) whereas the least voted-on tags are incredibly specific (such as Wolves or Samurai).
+At a glance, it looks like the biggest tags are much more general descriptors (such as Action or Adventure) whereas the least voted-on tags are incredibly specific (such as Wolves, Documentary, or Samurai).
