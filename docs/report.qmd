@@ -134,7 +134,7 @@ fig = plot_reviews_vs(games, "base_price_usd")
 <!--
 TODO: Describe how reviews relate to price (and age, if you add that figure). This is why the question accounts for both.
 -->
-Interestingly, it appears that there is a positive correlation between an indie game's price and the number of reviews it receives. 
+Interestingly, it appears that there is a positive correlation between an indie game's price and the number of reviews it receives. Although this is just correlation, it's possible that a higher price tag could be indicative of a game having higher quality (whether in terms of gameplay or bigger budgets), which could in turn attract more players. However, there is a chance that this relationship could also be due to high variance in the dataset, especially when considering that more than 57% of the games are $5 dollars or less, and that slightly less than 18% of the games are $10 or more dollars. This could potentially be something worth looking into with a larger dataset. 
 
 ### Tags associated with more and fewer reviews
 
@@ -144,7 +144,10 @@ Interestingly, it appears that there is a positive correlation between an indie 
 fig = plot_tag_comparison(summary, top_n=10)
 ```
 
+<!--
 TODO: Which tags stand out, in each direction? Note these are unadjusted.
+-->
+
 
 ### Do the tag differences hold within release years and price ranges?
 
