@@ -1,6 +1,4 @@
-# Indie games, more like (W)Indie games
-
-## A Data Analysis of Indie Games on Steam
+# Data Analysis Project of Indie Games on Steam
 
 [Project website](https://nacho9771.github.io/STAT386_Final_Project/) | [Streamlit app](https://stat386finalproject-dqy2rrbgnpm4ffbueappvjb.streamlit.app/)
 
