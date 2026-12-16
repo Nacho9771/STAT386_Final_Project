@@ -1,0 +1,64 @@
+# Python and local environments
+__pycache__/
+*.py[oc]
+.venv/
+build/
+dist/
+/docs/_site/
+/docs/.quarto/
+/docs/*_files/
+/my_collection/
+/my_frame/
+wheels/
+*.egg-info
+
+# Credentials and local backups
+.env
+.env.*
+/local_backups/
+/data/collection2/
+
+# Loose responses and the large reference download stay local.
+/data/raw/
+/data/source_summaries/
+/data/external/
+/data/archive/local_runs/
+/data/archive/pilot/
+
+# Share one snapshot archive, not extracted response files.
+/data/source/*
+!/data/source/snapshots.zip
+!/data/source/snapshots2.zip
+
+# Analysis-ready outputs
+/data/final/*
+!/data/final/games.csv
+!/data/final/game_tags.csv
+!/data/final/data_dictionary.json
+!/data/final/games2.csv
+!/data/final/game_tags2.csv
+!/data/final/data_dictionary2.json
+
+# Reproduction inputs and the audit trail
+/data/supporting/*
+!/data/supporting/study_games.csv
+!/data/supporting/study_game_tags.csv
+!/data/supporting/data_dictionary.json
+!/data/supporting/sampling_frame.json
+!/data/supporting/sampling_frame.csv
+!/data/supporting/selection_order.json
+!/data/supporting/study_validation.json
+!/data/supporting/study_collection.json
+!/data/supporting/content_audit.csv
+!/data/supporting/content_summary.json
+!/data/supporting/collection2.json
+
+# Retain the title-free results of the retired historical experiment.
+/data/archive/player_history/*
+!/data/archive/player_history/monthly_ccu.csv
+!/data/archive/player_history/post_peak.csv
+!/data/archive/player_history/coverage.json
+AGENTS.md
+docs/progress_update_draft.md
+docs/report_context.md
+docs/progress_update_2026-12-04.md
