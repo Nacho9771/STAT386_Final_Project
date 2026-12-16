@@ -1,0 +1,198 @@
+[
+  {
+    "objectID": "reference.html",
+    "href": "reference.html",
+    "title": "Package Reference",
+    "section": "",
+    "text": "This page documents the functions a user is expected to call. They are grouped by task:\nEvery function below can be imported directly from the package:\nInstallation. From the root of the cloned repository, run uv sync. This installs the package and its dependencies (pandas, NumPy, matplotlib, and Streamlit) into the project’s environment. The project requires Python 3.14 or later.\nTwo datasets. The repository contains two content-screened datasets. Collection 1 has 741 games and Collection 2 has 7,276. Both are paid indie games released on Steam from 2020 to 2025. The examples on this page use Collection 2 (version=2), the dataset our report and app use."
+  },
+  {
+    "objectID": "reference.html#load-and-prepare-the-analysis-data",
+    "href": "reference.html#load-and-prepare-the-analysis-data",
+    "title": "Package Reference",
+    "section": "Load and prepare the analysis data",
+    "text": "Load and prepare the analysis data\n\nload_final_data\nload_final_data(data_dir=\"data\", *, version=1) -&gt; tuple[DataFrame, DataFrame]\nLoads the content-screened game and tag tables with correct data types. Most analyses start here.\n\n\n\n\n\n\n\n\nArgument\nType\nDescription\n\n\n\n\ndata_dir\nstr or Path\nThe project’s data folder, which must contain final/. Defaults to \"data\", which works when running from the repository root.\n\n\nversion\nint\n1 for the original 741-game collection, 2 for the expanded 7,276-game collection. Keyword-only.\n\n\n\nReturns two DataFrames:\n\ngames: one row per game, keyed by appid.\ntags: one row per game–tag pair. A game usually has many rows.\n\nWhat it handles for you:\n\nNumeric columns become numbers. Blanks stay missing (NaN) and are never turned into zeros.\nrelease_date becomes a datetime.\nList columns stored as JSON text (developers, publishers, genres, quality_flags) become Python lists.\nYes/no columns use pandas’ nullable \"boolean\" type, so an unknown value stays unknown instead of becoming False.\nSix tags spelled differently by SteamSpy and the Steam Store (e.g. “Roguelite” vs. “Rogue-lite”) are merged, so each tag is counted once.\n\nAssumptions: the CSVs were produced by this project’s cleaning step. Keep the two tables separate. Merging them directly repeats each game once per tag, which distorts any summary of games; use tag_matrix to combine them instead.\n\nfrom stat386_final_project import load_final_data\n\ngames, tags = load_final_data(DATA, version=2)\nprint(games.shape, tags.shape)\ngames[[\"appid\", \"name\", \"release_date\", \"base_price_usd\", \"review_total\"]].head(3)\n\n(7276, 50) (115071, 7)\n\n\n\n\n\n\n\n\n\nappid\nname\nrelease_date\nbase_price_usd\nreview_total\n\n\n\n\n0\n2388600\nMythical Mayhem\n2024-03-09\n14.99\n21\n\n\n1\n2742580\nDeath Penalty Hero 死刑勇者\n2024-01-23\n6.99\n1\n\n\n2\n2671760\nPlinio Needs a Hand\n2025-08-10\n19.99\n0\n\n\n\n\n\n\n\n\n\ndrop_price_outliers\ndrop_price_outliers(games, tags, max_price=100.0) -&gt; tuple[DataFrame, DataFrame]\nRemoves games priced above max_price from both tables.\n\n\n\n\n\n\n\n\nArgument\nType\nDescription\n\n\n\n\ngames, tags\nDataFrame\nTables from load_final_data.\n\n\nmax_price\nfloat\nGames with an undiscounted price above this are removed. Default 100.0.\n\n\n\nReturns copies of both tables without the excluded games. A game with a missing price is kept.\nWhy it exists: almost every game in our data costs under $30. Collection 2 also contains 34 listings at exactly $199.99, often near-identical titles from the same developer, with reviews describing them as scams. They aren’t comparable to ordinary indie games, so our report and app exclude them with this explicit, reproducible rule instead of deleting rows by hand.\n\nfrom stat386_final_project import drop_price_outliers\n\ngames, tags = drop_price_outliers(games, tags)\nprint(f\"{len(games):,} games remain; highest price is ${games['base_price_usd'].max():.2f}\")\n\n7,242 games remain; highest price is $99.99\n\n\n\n\nwilson_lower_bound\nwilson_lower_bound(positive, total, z=1.96) -&gt; Series\nScores review quality while accounting for how many reviews a game has.\n\n\n\n\n\n\n\n\nArgument\nType\nDescription\n\n\n\n\npositive\nnumber, list, or Series\nPositive review counts.\n\n\ntotal\nnumber, list, or Series\nTotal review counts (positive plus negative).\n\n\nz\nfloat\nStandard normal critical value. 1.96 gives a 95% confidence interval.\n\n\n\nReturns a Series of values between 0 and 1.\nThe raw share of positive reviews overrates games with few reviews: one positive review out of one is 100%. The Wilson lower bound is the low end of a confidence interval for the true positive share. With many reviews the interval is narrow and the bound stays near the raw share; with few reviews it is pulled down. With \\(\\hat p\\) the positive share and \\(n\\) the number of reviews,\n\\[\n\\text{LB} = \\frac{\\hat p + \\dfrac{z^2}{2n} - z\\sqrt{\\dfrac{\\hat p(1-\\hat p)}{n} + \\dfrac{z^2}{4n^2}}}{1 + \\dfrac{z^2}{n}}\n\\]\nA game with zero reviews returns NaN, not 0: its quality is unknown, not bad.\n\nfrom stat386_final_project import wilson_lower_bound\n\nwilson_lower_bound([1, 3, 900, 0], [1, 3, 1000, 0]).round(3)\n\n0    0.207\n1    0.438\n2    0.880\n3      NaN\ndtype: float64\n\n\n\n\nadd_review_features\nadd_review_features(games) -&gt; DataFrame\nAdds the review-based variables used throughout the analysis. Requires review_total and review_positive.\nReturns a copy of games (the input is not modified) with three new columns:\n\n\n\n\n\n\n\nNew column\nMeaning\n\n\n\n\nlog_reviews\n\\(\\log(1 + \\text{review\\_total})\\). Our main popularity measure. Review counts range from 0 to tens of thousands, so the log keeps a few hits from dominating. Adding 1 keeps games with zero reviews defined, since \\(\\log(0)\\) is undefined.\n\n\nwilson_score\nwilson_lower_bound applied to each game.\n\n\nhas_10_reviews\nTrue when a game has at least 10 reviews: a simple “got noticed” indicator.\n\n\n\n\nfrom stat386_final_project import add_review_features\n\ngames = add_review_features(games)\ngames[[\"review_total\", \"log_reviews\", \"wilson_score\", \"has_10_reviews\"]].head()\n\n\n\n\n\n\n\n\nreview_total\nlog_reviews\nwilson_score\nhas_10_reviews\n\n\n\n\n0\n21\n3.091042\n0.710854\nTrue\n\n\n1\n1\n0.693147\n0.206543\nFalse\n\n\n2\n0\n0.000000\nNaN\nFalse\n\n\n3\n0\n0.000000\nNaN\nFalse\n\n\n4\n0\n0.000000\nNaN\nFalse"
+  },
+  {
+    "objectID": "reference.html#compare-tags",
+    "href": "reference.html#compare-tags",
+    "title": "Package Reference",
+    "section": "Compare tags",
+    "text": "Compare tags\n\ntag_matrix\ntag_matrix(games, tags, min_games=30) -&gt; DataFrame\nReshapes the tag table into one row per game and one 0/1 column per common tag. This is the format needed to compare games with and without a tag, to filter by tag, or as input to a model.\n\n\n\n\n\n\n\n\nArgument\nType\nDescription\n\n\n\n\ngames\nDataFrame\nSets which games appear, and their order.\n\n\ntags\nDataFrame\nOne row per game–tag pair.\n\n\nmin_games\nint\nKeep only tags on at least this many games. Comparisons based on a handful of games are mostly noise.\n\n\n\nReturns a DataFrame indexed by appid, with tags ordered from most to least common. 1 means the game has the tag and 0 means it doesn’t. A game with no tag data at all gets &lt;NA&gt; in every column, because whether it has the tags is unknown.\nOnly whether a game has a tag is used. Tag vote counts are ignored, because SteamSpy votes and Steam Store tag counts are not on the same scale.\n\nfrom stat386_final_project import tag_matrix\n\nmatrix = tag_matrix(games, tags, min_games=50)\nprint(matrix.shape)\nmatrix.iloc[:3, :6]\n\n(7242, 260)\n\n\n\n\n\n\n\n\n\nIndie\nSingleplayer\nCasual\n2D\nAction\nAdventure\n\n\nappid\n\n\n\n\n\n\n\n\n\n\n2388600\n1\n1\n0\n1\n0\n0\n\n\n2742580\n1\n1\n0\n1\n0\n1\n\n\n2671760\n1\n1\n1\n1\n0\n1\n\n\n\n\n\n\n\n\n\ntag_summary\ntag_summary(games, tags, min_games=30) -&gt; DataFrame\nCompares, for every common tag, the games that have it with the games that don’t. Runs add_review_features automatically if needed.\nReturns one row per tag, sorted from most to least reviewed relative to games without the tag:\n\n\n\n\n\n\n\nColumn\nMeaning\n\n\n\n\nn_games\nGames with the tag.\n\n\nmedian_reviews, p75_reviews\nMedian and 75th percentile of review counts among those games.\n\n\npct_10_reviews\nShare of those games with 10 or more reviews.\n\n\nmedian_wilson\nMedian Wilson score among those games with reviews.\n\n\nmedian_price\nMedian undiscounted price, to help spot price effects.\n\n\nlog_review_diff\nMedian log_reviews with the tag minus median without it.\n\n\nreview_ratio\nexp(log_review_diff): 2.0 means tagged games typically get about twice the reviews.\n\n\npct_store_tags\nShare of those games whose tags came from the Steam Store fallback rather than SteamSpy.\n\n\ntop_game\nThe most-reviewed game with the tag.\n\n\n\nCaution: this is a descriptive, unadjusted comparison. Release age, price, and tag source are all associated with review counts. Games whose tags came from the Store fallback are mostly recent releases with fewer reviews, so a high pct_store_tags can make a tag look less popular. Use compare_tag to check a result within groups. A tag carried by every game has nothing to compare against, so its ratio is NaN.\n\nfrom stat386_final_project import tag_summary\n\nsummary = tag_summary(games, tags, min_games=50)\nsummary[[\"tag\", \"n_games\", \"median_reviews\", \"review_ratio\", \"pct_store_tags\"]].head().round(2)\n\n\n\n\n\n\n\n\ntag\nn_games\nmedian_reviews\nreview_ratio\npct_store_tags\n\n\n\n\n0\nGreat Soundtrack\n113\n62.0\n7.88\n0.04\n\n\n1\nRoguelike Deckbuilder\n70\n51.5\n6.56\n0.37\n\n\n2\nNarrative\n56\n46.5\n5.93\n0.27\n\n\n3\nTurn-Based\n120\n32.0\n4.71\n0.18\n\n\n4\nWholesome\n118\n36.5\n4.69\n0.47\n\n\n\n\n\n\n\n\n\ncompare_tag\ncompare_tag(games, tags, tag, by=None) -&gt; DataFrame\nCompares games with one tag against games without it, optionally within groups. Comparing within groups is a simple way to account for a variable: if the tag’s pattern holds inside every release year, for example, release age doesn’t explain it.\n\n\n\n\n\n\n\n\nArgument\nType\nDescription\n\n\n\n\ngames, tags\nDataFrame\nTables from load_final_data.\n\n\ntag\nstr\nThe tag to compare, e.g. \"Puzzle\".\n\n\nby\nstr or None\nA column of games to split by, such as a release year or price band.\n\n\n\nReturns one row per (group, has_tag) combination with n_games, median_reviews, pct_10_reviews, and median_wilson. Without by, there are just two rows. Games with no tag data are left out. Check n_games, since medians from small groups are unstable.\n\nfrom stat386_final_project import compare_tag\n\ngames[\"release_year\"] = games[\"release_date\"].dt.year\nby_year = compare_tag(games, tags, \"Rogue-lite\", by=\"release_year\")\nby_year.pivot(index=\"release_year\", columns=\"has_tag\", values=\"pct_10_reviews\").round(2)\n\n\n\n\n\n\n\nhas_tag\nFalse\nTrue\n\n\nrelease_year\n\n\n\n\n\n\n2020\n0.50\n0.57\n\n\n2021\n0.51\n0.66\n\n\n2022\n0.47\n0.51\n\n\n2023\n0.43\n0.58\n\n\n2024\n0.38\n0.58\n\n\n2025\n0.39\n0.50"
+  },
+  {
+    "objectID": "reference.html#make-figures",
+    "href": "reference.html#make-figures",
+    "title": "Package Reference",
+    "section": "Make figures",
+    "text": "Make figures\nEach plotting function returns a matplotlib Figure rather than displaying it. The same function then works in a notebook, saved as an image for the report (fig.savefig(\"name.png\")), or in the Streamlit app (st.pyplot(fig)), so figures look the same everywhere.\n\nplot_review_distribution\nplot_review_distribution(games) -&gt; Figure\nHistogram of review counts on a log scale, with the median marked. Requires review_total.\n\nfrom stat386_final_project import plot_review_distribution\n\nfig = plot_review_distribution(games)\n\n\n\n\n\n\n\n\n\n\nplot_tag_comparison\nplot_tag_comparison(summary, top_n=10) -&gt; Figure\nDot plot of the top_n tags most and least associated with review counts, from the output of tag_summary. Each dot shows the review_ratio on a log axis, so 2× and ½× sit the same distance from 1×. Hollow dots mark tags with a high share of Store-sourced tags, as a reminder that part of their result may reflect the data source.\n\nfrom stat386_final_project import plot_tag_comparison\n\nfig = plot_tag_comparison(summary, top_n=8)\n\n\n\n\n\n\n\n\n\n\nplot_reviews_vs\nplot_reviews_vs(games, column) -&gt; Figure\nScatterplot of log reviews against a numeric column, such as \"base_price_usd\" or \"days_since_release\", with a line through the median in bins. Values beyond the 99th percentile are hidden, and the title says how many. Requires add_review_features first; raises ValueError if it hasn’t been run or if column doesn’t exist.\n\nfrom stat386_final_project import plot_reviews_vs\n\nfig = plot_reviews_vs(games, \"base_price_usd\")"
+  },
+  {
+    "objectID": "reference.html#rebuild-or-collect-data",
+    "href": "reference.html#rebuild-or-collect-data",
+    "title": "Package Reference",
+    "section": "Rebuild or collect data",
+    "text": "Rebuild or collect data\nThese functions reproduce our datasets or collect new ones. Rebuilding works entirely offline from the saved API responses in data/source/. Collecting new data makes live requests and takes hours, because requests are paced to respect each API’s rate limits.\n\nRebuild our datasets (offline)\nFrom the repository root:\n# Collection 1 (741 games): check the saved sample, then rebuild the final tables\nuv run python -m stat386_final_project acquire\nuv run python -m stat386_final_project clean\n\n# Collection 2 (7,276 games): rebuild the 2-suffixed tables from the saved archive\nuv run python -m stat386_final_project.collect2 --offline\nThe same steps are available as functions:\n\n\n\n\n\n\n\nFunction\nPurpose\n\n\n\n\nacquire_data(data_dir=\"data\", *, offline=True)\nChecks Collection 1’s frozen sample against the saved responses. Returns the collection audit.\n\n\nprepare_analysis_data(data_dir=\"data\")\nRebuilds Collection 1’s final tables under data/final/ with no network requests. Returns the content-screening summary.\n\n\nrebuild_collection2(data_dir=\"data\")\nRebuilds Collection 2’s tables (games2.csv, game_tags2.csv) from the saved archive, offline.\n\n\n\n\n\nCollect your own sample: collect_games\ncollect_games(frame_path, output_dir, *, target=200, limit=None, seed=386,\n              release_start=\"2020-01-01\", release_end=\"2025-12-31\",\n              review_window_days=90, mode=\"fresh\", saved_archive=None,\n              interval=1.5) -&gt; dict\nCollects a new random sample of paid indie games for a release-date window you choose, in its own folder, without touching the team’s data.\n\n\n\n\n\n\n\nArgument\nDescription\n\n\n\n\nframe_path\nThe sampling frame, data/supporting/sampling_frame.json. Requested dates must fall within its coverage (2020–2025).\n\n\noutput_dir\nAn empty folder for a new run, or an existing run’s folder to resume it.\n\n\ntarget\nNumber of eligible games to collect, before content screening.\n\n\nlimit\nStop after this many in this run. Use a small limit for a trial, then raise it to resume.\n\n\nseed\nRandom seed for the order candidates are checked in.\n\n\nrelease_start, release_end\nInclusive YYYY-MM-DD release-date bounds.\n\n\nreview_window_days\nAlso counts each game’s reviews in its first N days after release.\n\n\ninterval\nMinimum seconds between requests to each host (at least 1.1).\n\n\n\nReturns the collection audit: whether it completed, why it stopped, and counts by source. The CSVs are written inside output_dir. Failed requests stay missing rather than becoming zeros, and a rate limit stops the run and saves progress so it can be resumed.\nFor example, a 100-game trial sample of games released in 2023:\nfrom stat386_final_project import collect_games\n\naudit = collect_games(\"data/supporting/sampling_frame.json\", \"my_2023_sample\",\n                      target=100, release_start=\"2023-01-01\", release_end=\"2023-12-31\")\nThe output folder uses the same layout as the project’s data folder, so the analysis functions work on it directly:\ngames, tags = load_final_data(\"my_2023_sample\", version=2)\n\n\nLower-level functions\nAdvanced users can call the pieces of the pipeline directly: SteamClient (cached, rate-limited API client), build_frame, collect_study, clean_game, parse_release_date, parse_owner_range, validate_tables, prepare_safe_tables, and bundle_snapshots. Each has a docstring explaining its inputs and outputs; view it with help(function_name)."
+  },
+  {
+    "objectID": "report.html",
+    "href": "report.html",
+    "title": "Technical Report",
+    "section": "",
+    "text": "TODO: Introduction."
+  },
+  {
+    "objectID": "report.html#introduction",
+    "href": "report.html#introduction",
+    "title": "Technical Report",
+    "section": "",
+    "text": "TODO: Introduction."
+  },
+  {
+    "objectID": "report.html#data",
+    "href": "report.html#data",
+    "title": "Technical Report",
+    "section": "Data",
+    "text": "Data\n\nTODO: Data sources and acquisition.\nOur analysis uses Collection 2: 7,276 content-screened games, of which 7,242 remain after removing price outliers (see Methods)."
+  },
+  {
+    "objectID": "report.html#methods",
+    "href": "report.html#methods",
+    "title": "Technical Report",
+    "section": "Methods",
+    "text": "Methods\n\nTODO: Cleaning and analysis methods."
+  },
+  {
+    "objectID": "report.html#results",
+    "href": "report.html#results",
+    "title": "Technical Report",
+    "section": "Results",
+    "text": "Results\n\n\nMost indie games get very few reviews\n\n\n\n\n\nDistribution of review counts (log scale).\n\n\n\n\nTODO: Describe the distribution (median, share with zero reviews) and why we use medians and a log scale.\n\n\nPrice and release age\n\n\n\n\n\nReviews versus undiscounted price. The black line follows the median within price bins.\n\n\n\n\nTODO: Describe how reviews relate to price (and age, if you add that figure). This is why the question accounts for both.\n\n\nTags associated with more and fewer reviews\n\n\n\n\n\nTags with the largest unadjusted differences in typical review counts. Hollow dots mark tags whose games often used Store-fallback tags.\n\n\n\n\nTODO: Which tags stand out, in each direction? Note these are unadjusted.\n\n\nDo the tag differences hold within release years and price ranges?\n\n\n\n\n\n\n\n\n\nWithout Rogue-lite\nWith Rogue-lite\n\n\nRelease year\n\n\n\n\n\n\n2020\n50.0\n57.0\n\n\n2021\n51.0\n66.0\n\n\n2022\n47.0\n51.0\n\n\n2023\n43.0\n58.0\n\n\n2024\n38.0\n58.0\n\n\n2025\n39.0\n50.0\n\n\n\n\n\n\n\nTODO: Explain what the within-group comparisons show for the main tags. Do the patterns hold up after accounting for age and price?"
+  },
+  {
+    "objectID": "report.html#answer-to-our-question",
+    "href": "report.html#answer-to-our-question",
+    "title": "Technical Report",
+    "section": "Answer to our question",
+    "text": "Answer to our question\n\nTODO: Direct answer."
+  },
+  {
+    "objectID": "report.html#limitations",
+    "href": "report.html#limitations",
+    "title": "Technical Report",
+    "section": "Limitations",
+    "text": "Limitations\n\nTODO: Limitations."
+  },
+  {
+    "objectID": "report.html#next-steps",
+    "href": "report.html#next-steps",
+    "title": "Technical Report",
+    "section": "Next steps",
+    "text": "Next steps\n\nTODO: Next steps."
+  },
+  {
+    "objectID": "report.html#contributions",
+    "href": "report.html#contributions",
+    "title": "Technical Report",
+    "section": "Contributions",
+    "text": "Contributions\n\n\nConnor Gordon: TODO (e.g. data acquisition and both collections, cleaning and content screening, acquisition documentation, website and report sections).\nAndrew Givens: TODO (e.g. analysis and visualization modules, tests, tag-source and price-outlier findings, Streamlit app, package documentation, tutorial).\nBrock Steenblik: TODO (e.g. research question, exploratory data analysis, results and answer sections)."
+  },
+  {
+    "objectID": "report.html#use-of-ai-assistance",
+    "href": "report.html#use-of-ai-assistance",
+    "title": "Technical Report",
+    "section": "Use of AI assistance",
+    "text": "Use of AI assistance\n\nTODO: Describe which AI tools each of us used, for what, and how we verified the results (for example, unit tests, checking outputs against the data, and rendering the tutorial from a fresh environment)."
+  },
+  {
+    "objectID": "report.html#references",
+    "href": "report.html#references",
+    "title": "Technical Report",
+    "section": "References",
+    "text": "References\n\n\nSteam Store API and Steam Web API (IUserReviewsService). Valve Corporation. https://partner.steamgames.com/doc/webapi/IUserReviewsService\nSteamSpy API. https://steamspy.com/api.php\nTODO: Reference catalog used for sampling (name, publisher, date, link)."
+  },
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Which Tags Go with Popular Indie Games on Steam?",
+    "section": "",
+    "text": "Thousands of indie games are released on Steam every year, and most of them are barely noticed. Steam lets players label games with community tags such as Puzzle, Rogue-lite, or Story Rich. We built our own dataset of indie games to ask:\nSteam does not publish sales, so we measure popularity by number of reviews. We also account for how long each game has been out and what it costs, because both are associated with review counts. Our results describe associations, not causes."
+  },
+  {
+    "objectID": "index.html#explore-the-project",
+    "href": "index.html#explore-the-project",
+    "title": "Which Tags Go with Popular Indie Games on Steam?",
+    "section": "Explore the project",
+    "text": "Explore the project\n\n\n\n📄 Technical report\nThe full analysis: data, methods, findings, and limitations\n\n\n📊 Interactive app\nFilter games by price, year, and tag source, and compare any tag yourself\n\n\n🧭 Tutorial\nInstall our Python package and run a tag comparison step by step\n\n\n📚 Package reference\nEvery public function: purpose, arguments, returns, and examples\n\n\n💻 GitHub repository\nAll code, data, and documentation"
+  },
+  {
+    "objectID": "index.html#the-data",
+    "href": "index.html#the-data",
+    "title": "Which Tags Go with Popular Indie Games on Steam?",
+    "section": "The data",
+    "text": "The data\nWe collected the data ourselves from the Steam Store API, the Steam reviews API, and SteamSpy, starting from a random sample of indie games in a public reference catalog.\n\ngames2.csv: one row per game (7,276 games), with price, release date, review counts, and more\ngame_tags2.csv: one row per game–tag pair\ndata_dictionary2.json: what every column means\nData acquisition details: sources, collection dates, cleaning decisions, and problems we ran into\n\nThe original 741-game collection (games.csv, game_tags.csv) is also in the repository. Both datasets can be rebuilt offline from the saved API responses; see the package reference."
+  },
+  {
+    "objectID": "index.html#team",
+    "href": "index.html#team",
+    "title": "Which Tags Go with Popular Indie Games on Steam?",
+    "section": "Team",
+    "text": "Team\nAndrew Givens, Brock Steenblik, and Connor Gordon. See the report for each member’s contributions."
+  },
+  {
+    "objectID": "tutorial.html",
+    "href": "tutorial.html",
+    "title": "Tutorial: Compare Steam Tags with Our Package",
+    "section": "",
+    "text": "This tutorial shows how to install the stat386_final_project package and use it to answer a question about indie games on Steam:\nIt takes about 10 minutes. You’ll need Git, uv, and an editor that runs Python notebooks (such as Positron or VS Code). For a description of every function, see the package reference."
+  },
+  {
+    "objectID": "tutorial.html#step-1-install-the-package",
+    "href": "tutorial.html#step-1-install-the-package",
+    "title": "Tutorial: Compare Steam Tags with Our Package",
+    "section": "Step 1: Install the package",
+    "text": "Step 1: Install the package\nThe package and the data both live in our GitHub repository. Clone it, then let uv install the package and its dependencies into a project environment:\ngit clone https://github.com/Nacho9771/STAT386_Final_Project.git\ncd STAT386_Final_Project\nuv sync\nuv sync reads pyproject.toml and uv.lock, so you get the same versions we used. The project requires Python 3.14 or later; uv downloads it if you don’t have it.\nTo follow along, create a notebook in the repository folder and select the kernel from the project’s .venv. (If Python can’t find stat386_final_project, the notebook is using a different Python.)"
+  },
+  {
+    "objectID": "tutorial.html#step-2-load-the-data",
+    "href": "tutorial.html#step-2-load-the-data",
+    "title": "Tutorial: Compare Steam Tags with Our Package",
+    "section": "Step 2: Load the data",
+    "text": "Step 2: Load the data\nload_final_data reads the game and tag tables with the right data types. We use the larger Collection 2 (version=2).\n\nfrom stat386_final_project import load_final_data\n\ngames, tags = load_final_data(ROOT / \"data\", version=2)\n\nprint(f\"{len(games):,} games and {len(tags):,} game–tag rows\")\n\n7,276 games and 115,071 game–tag rows\n\n\nThere are two tables because they describe different things. games has one row per game, and tags has one row for each tag on each game, so a game with 15 tags has 15 rows there. Keep them separate; the package’s functions combine them correctly when needed.\n\ntags.head()\n\n\n\n\n\n\n\n\nappid\ntag\nvotes\ntag_id\ncount_kind\nsource\ncollected_at\n\n\n\n\n0\n2388600\nFantasy\n85\nNaN\nsteamspy_votes\nsteamspy\n2026-12-13T05:56:12.681962+00:00\n\n\n1\n2388600\nDeckbuilding\n79\nNaN\nsteamspy_votes\nsteamspy\n2026-12-13T05:56:12.681962+00:00\n\n\n2\n2388600\nCard Game\n76\nNaN\nsteamspy_votes\nsteamspy\n2026-12-13T05:56:12.681962+00:00\n\n\n3\n2388600\nBoard Game\n73\nNaN\nsteamspy_votes\nsteamspy\n2026-12-13T05:56:12.681962+00:00\n\n\n4\n2388600\nRPG\n70\nNaN\nsteamspy_votes\nsteamspy\n2026-12-13T05:56:12.681962+00:00"
+  },
+  {
+    "objectID": "tutorial.html#step-3-clean-and-prepare",
+    "href": "tutorial.html#step-3-clean-and-prepare",
+    "title": "Tutorial: Compare Steam Tags with Our Package",
+    "section": "Step 3: Clean and prepare",
+    "text": "Step 3: Clean and prepare\nTwo quick steps. First, remove a small group of unusual listings: a few dozen games priced at exactly $199.99, mostly near-identical titles with reviews calling them scams. Ordinary indie games in our data cost under $55.\n\nfrom stat386_final_project import drop_price_outliers\n\ngames, tags = drop_price_outliers(games, tags)\nprint(f\"{len(games):,} games remain\")\n\n7,242 games remain\n\n\nSecond, add the review-based variables the analysis uses:\n\nfrom stat386_final_project import add_review_features\n\ngames = add_review_features(games)\ngames[[\"name\", \"review_total\", \"log_reviews\", \"wilson_score\", \"has_10_reviews\"]].head()\n\n\n\n\n\n\n\n\nname\nreview_total\nlog_reviews\nwilson_score\nhas_10_reviews\n\n\n\n\n0\nMythical Mayhem\n21\n3.091042\n0.710854\nTrue\n\n\n1\nDeath Penalty Hero 死刑勇者\n1\n0.693147\n0.206543\nFalse\n\n\n2\nPlinio Needs a Hand\n0\n0.000000\nNaN\nFalse\n\n\n3\nVirtual Game\n0\n0.000000\nNaN\nFalse\n\n\n4\nWathan Games\n0\n0.000000\nNaN\nFalse\n\n\n\n\n\n\n\n\nlog_reviews is \\(\\log(1 + \\text{reviews})\\), our popularity measure. Review counts are extremely skewed, so the log keeps a few hit games from dominating.\nwilson_score measures review quality while accounting for how many reviews a game has, so one positive review out of one doesn’t count as a perfect score.\nhas_10_reviews marks games that got at least some attention."
+  },
+  {
+    "objectID": "tutorial.html#step-4-look-at-the-outcome",
+    "href": "tutorial.html#step-4-look-at-the-outcome",
+    "title": "Tutorial: Compare Steam Tags with Our Package",
+    "section": "Step 4: Look at the outcome",
+    "text": "Step 4: Look at the outcome\nBefore comparing tags, look at what we’re comparing. Every plotting function returns a figure, which displays below:\n\nfrom stat386_final_project import plot_review_distribution\n\nfig = plot_review_distribution(games)\n\n\n\n\n\n\n\n\nMost games get very few reviews. That’s why we compare medians and use a log scale: an average would be pulled up by a handful of hits."
+  },
+  {
+    "objectID": "tutorial.html#step-5-compare-every-common-tag",
+    "href": "tutorial.html#step-5-compare-every-common-tag",
+    "title": "Tutorial: Compare Steam Tags with Our Package",
+    "section": "Step 5: Compare every common tag",
+    "text": "Step 5: Compare every common tag\ntag_summary compares, for each tag on at least min_games games, the games that have the tag with the games that don’t:\n\nfrom stat386_final_project import tag_summary\n\nsummary = tag_summary(games, tags, min_games=50)\nsummary[[\"tag\", \"n_games\", \"median_reviews\", \"review_ratio\", \"pct_store_tags\"]].head(8).round(2)\n\n\n\n\n\n\n\n\ntag\nn_games\nmedian_reviews\nreview_ratio\npct_store_tags\n\n\n\n\n0\nGreat Soundtrack\n113\n62.0\n7.88\n0.04\n\n\n1\nRoguelike Deckbuilder\n70\n51.5\n6.56\n0.37\n\n\n2\nNarrative\n56\n46.5\n5.93\n0.27\n\n\n3\nTurn-Based\n120\n32.0\n4.71\n0.18\n\n\n4\nWholesome\n118\n36.5\n4.69\n0.47\n\n\n5\nCozy\n176\n30.5\n4.50\n0.52\n\n\n6\nBeautiful\n56\n32.5\n4.19\n0.05\n\n\n7\nCreature Collector\n151\n27.0\n4.00\n0.46\n\n\n\n\n\n\n\nA review_ratio of 3 means games with the tag typically get about three times the reviews of games without it. The chart shows the tags at both ends:\n\nfrom stat386_final_project import plot_tag_comparison\n\nfig = plot_tag_comparison(summary, top_n=8)\n\n\n\n\n\n\n\n\nThese comparisons are unadjusted. A tag could look popular simply because games with it tend to be older (more time to collect reviews) or pricier. The next step checks that."
+  },
+  {
+    "objectID": "tutorial.html#step-6-check-one-tag-within-release-years",
+    "href": "tutorial.html#step-6-check-one-tag-within-release-years",
+    "title": "Tutorial: Compare Steam Tags with Our Package",
+    "section": "Step 6: Check one tag within release years",
+    "text": "Step 6: Check one tag within release years\ncompare_tag compares games with and without one tag, optionally within groups. Comparing within each release year means we only compare games that have had about the same amount of time to collect reviews. Let’s check Rogue-lite:\n\nfrom stat386_final_project import compare_tag\n\ngames[\"release_year\"] = games[\"release_date\"].dt.year\nby_year = compare_tag(games, tags, \"Rogue-lite\", by=\"release_year\")\n\n# One row per year: share of games with 10+ reviews, with and without the tag\ntable = by_year.pivot(index=\"release_year\", columns=\"has_tag\", values=\"pct_10_reviews\")\ntable.columns = [\"Without Rogue-lite\", \"With Rogue-lite\"]\n(table * 100).round(0)\n\n\n\n\n\n\n\n\nWithout Rogue-lite\nWith Rogue-lite\n\n\nrelease_year\n\n\n\n\n\n\n2020\n50.0\n57.0\n\n\n2021\n51.0\n66.0\n\n\n2022\n47.0\n51.0\n\n\n2023\n43.0\n58.0\n\n\n2024\n38.0\n58.0\n\n\n2025\n39.0\n50.0\n\n\n\n\n\n\n\nRogue-lite games reached 10 or more reviews more often than other games in 6 of 6 release years. Because the pattern holds within years, release age doesn’t explain it away. The same function can split by any column, such as a price band (by=\"price_band\" after you create one) or tag source (by=\"tag_source\")."
+  },
+  {
+    "objectID": "tutorial.html#try-it-yourself",
+    "href": "tutorial.html#try-it-yourself",
+    "title": "Tutorial: Compare Steam Tags with Our Package",
+    "section": "Try it yourself",
+    "text": "Try it yourself\n\nChange \"Rogue-lite\" to another tag from the summary table, such as \"Puzzle\" or \"Story Rich\".\nUse reviews_first_90_days (reviews in each game’s first 90 days) instead of total reviews, which gives every game the same time window.\nExplore the same comparisons interactively in our Streamlit app.\nCollect your own sample for a different release window with collect_games; see the package reference.\n\nRemember that these are associations, not causes: a tag going with more reviews doesn’t mean adding the tag would bring more reviews."
+  }
+]
