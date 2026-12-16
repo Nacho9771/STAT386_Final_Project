@@ -57,7 +57,13 @@ summary = tag_summary(games, tags, min_games=50)
   SOURCES: docs/FinalProjectProgressUpdate.qmd ("Introduction").
 -->
 
-TODO: Introduction.
+The gaming market has been mostly dominated by a few big gaming companies fore decades. However, with the rise of Steam, community feedback, the internet, and an ever-increasing trend of independent creators in every field, Indie game developers have become a popular subject of discussion in the gaming community. An indie game is a video game made by an individual creator or a small team, typically without the financial backing or creative oversight of a major game publisher. As of recent years, more and more games from indie developers have taken off and become popular on social media and streaming websites!
+
+Our project started with a broad question for our collective area of interest: *"What makes an indie game successful on Steam?"* This is a question with an answer that piques many indie game developers' interest. After exploring the available data, exhausting the options to measure financial indicators, game ownership, and crowd acceptance, we narrowed our focus to popularity and used the number of reviews as our main measure. Thus, our question became:
+
+> *Among paid, content-screened Indie games released on Steam from 2020–2025, how are community tags associated with review-based popularity, accounting for release age and current undiscounted price?*
+
+Community tags describe genres, themes, and ways of playing the games. Therefore, comparing these groups lets us explore which types of games received more review activity, positive feedback, game copied owned, and other variables that could be explored with games on Steam!
 
 ## Data
 
@@ -75,9 +81,23 @@ TODO: Introduction.
   ("History of the Project", "Data and Acquisition"), cheatsheet.md.
 -->
 
-TODO: Data sources and acquisition.
+In order to begin a proper data science project, we needed to acquire data and clean it. To d so, we selected candidates from an online game catalog provided by a smaller company, [Fronkon Games Steam catalog](https://huggingface.co/datasets/FronkonGames/steam-games-dataset/blob/6c21457b9ebf0a6a7f5b91e11281d65d456ea30e/games.csv), pinned to a version published June 20, 2026. It covers games from many developers across Steam, and was evidently the best source of games to use as a primary/foreign key check in our data. We identified 47,515 Indie candidates using community tags and used a genre fallback when catalog tags were missing. To make the data acquisition completely random, we shuffled individual app IDs using seed 386. We then checked the Store metadata for paid games released in 2020–2025 and avoided selecting games by ownership or review counts to amke the acquisition as unbiased as possible. 
 
-Our analysis uses Collection 2: `{python} f"{n_collected:,}"` content-screened games, of which `{python} f"{len(games):,}"` remain after removing price outliers (see Methods).
+Our data measurements that are found in our reproducible csv files came from the following sources:
+
+| Source | Information collected |
+|---|---|
+| [Steam Store metadata API](https://store.steampowered.com/api/appdetails) | Names, release dates, US prices, product types, developers, publishers, genres, and content descriptors |
+| [SteamSpy API](https://steamspy.com/api.php) | Ownership intervals, community tags, and playtime estimates |
+| [Steam review API](https://partner.steamgames.com/doc/webapi/IUserReviewsService) | Positive, negative, and total reviews, plus reviews created in the first 90 UTC days from the listed release date |
+| [Steam current-player API](https://partner.steamgames.com/doc/webapi/ISteamUserStats) | Players online when requested |
+| Steam Store pages | Community tags when SteamSpy returned none |
+
+We began by collecting a few games, then had a first collection gather around 1,000 games before manual cleaning. Then, in order to make EDA more effective, we created a fresh dataset with the goal of obtaining 10,000 games. Our second colleciton ran for two days, from Deecmber 12th, 2026 to December 13th, 2026. We checked 12,430 candidates and came up with 10,000 eligible games after content screening for games that were filtered out due to problematic genres. For reproducibility and historical context, we kept the original dataset scraped in November.
+
+Our final cleaned csv files are called `games2.csv` and `game_tags2.csv` found in the data folder - the game table has one row per game, while the tag table has one row per game–tag pair. Both use `appid` as the join key. We created a JSON file called [data_dictionary2.json](https://github.com/Nacho9771/STAT386_Final_Project/blob/main/data/final/data_dictionary2.json) that defines all of the column names for ease of analysis through the codebase. To document all of the data acquisition process, we created snapshots that include source timestamps, request parameters, response hashes, and aggregate review counts. The collector used request pacing and stop rules for rate limits and repeated failures so that our scraper would not overload the sources. 
+
+Our final data analysis uses Collection 2: 7,276 content-screened games, of which 7,242 remain after removing price outliers (see Methods). Substantial counts of games were removed in order to preserve both the moral cleanliness and the digital cleanliness of our data. After this step, the data acquisition process was complete and the data was ready to be used for analysis and reproduction.
 
 ## Methods
 
@@ -98,7 +118,17 @@ Our analysis uses Collection 2: `{python} f"{n_collected:,}"` content-screened g
   SOURCES: docs/reference.qmd (function explanations), docs/data_acquisition.md.
 -->
 
-TODO: Cleaning and analysis methods.
+Our methods were mixed with automated data acquisition cleaning and manual review afterward.
+
+First, we parsed release dates, converted US prices from cents to dollars, and checked duplicate IDs, game–tag pairs, joins, and review totals in pursuit of making our data as unified and standardized as possible. We chose to leave our missing or failed responses blank to preserve the true absence of data and retain genuine zeros. Taht way, no missing data was conflicting with the data that had zeros. The loader combined six alternate tag spellings that we needed to address, so these tags were all merged together into one format. Review queries used the same filters for every game, including scanning all languages, identifying Steam specific purchases, and filtering for content that was off-topic in the reviews.
+
+After acquiring the data, we found that there were still some impurities with the content itself that we needed to address. Our data screening, meant to filter out immoral content, used Store content descriptors, tags, and title terms. It excluded flagged mature content and held games with incomplete evidence for review. Before analysis, we used a \$100 base-price cutoff to exclude a cluster of 34 listings at \$199.99 that were identified as scams. After completing these steps, we finally cleaned our data with a remaining total of 7,242 games.
+
+<!-- Proposal, can be removed becuase idk what's happening too much in the EDA world lol
+In the onset of our project, we considered using game ownership to determine the popularity of the game, but found some issues. Most ownership estimates fell in SteamSpy's `0 .. 20,000` interval, so review counts gave us finer comparisons (we also concluded that there is a possibility that games could be previously free through promotions or discounts, so this was an unreliable indicator). Now that our data focused on the review counts, we summarized the counts with medians and used `log(1 + review_total)` to handle the skew while retaining zero-review games. We also wanted to analyze the tags of the games, and thus created a tag chart, which continued to exponentiate the differences in review counts. To narrow down the data further, we examined the share of games with at least ten reviews. Wilson lower bounds summarize positive-review shares while accounting for sample size.
+-->
+
+Our final analysis uses our Python package, pandas, NumPy, and matplotlib. We created a function `tag_summary` that makes unadjusted comparisons for tags on at least 50 games, and a `compare_tag` check that verified the selected tags within release years. The app also offers price-band and tag-source comparisons.
 
 ## Results
 
@@ -181,7 +211,16 @@ TODO: Direct answer.
   - Historical player counts could not be obtained (summarize the attempts).
 -->
 
-TODO: Limitations.
+With all data projects, there were a few data acquisition limitations that we encountered along the way. These limitations are listed below so that we acknowledge the limitations of our sample, analsis, and conclusions:
+
+- **Review activity:** Only some buyers leave reviews, and reviewing rates vary between games.
+- **Collection timing:** Tags and prices reflect collection time and may have changed since release. The first-90-day window uses currently available reviews and the listed Store release date, which may differ from an Early Access start.
+- **Sample coverage:** The pinned catalog, paid-game requirement, content screen, and price filter limit which games our conclusions cover, and missing tag evidence also kept some games out of the analysis. Therefore, this is a limited study based on the data with these paramteres specficially.
+- **Tag sources:** Store-fallback games had fewer reviews than SteamSpy-tagged games. Provider differences can influence tag comparisons.
+- **Overlapping groups and other explanations:** Games can have several tags, so the groups overlap. Release-year and price-band comparisons allow variation within each group, while budgets and marketing remain unmeasured. These observational comparisons cannot establish that a tag caused greater popularity.
+- **Historical players:** Monthly player histories were available for only 93 games in the original 1,000-game collection and favored popular titles. We left that experiment out of the main analysis.
+
+These variables should be understood and factored into any conclusions or assumptions drawn from our data and analysis. 
 
 ## Next steps
 
@@ -198,7 +237,13 @@ TODO: Next steps.
 
 <!-- EVERYONE: each person checks and edits their own entry. -->
 
-- **Connor Gordon:** TODO (e.g. data acquisition and both collections, cleaning and content screening, acquisition documentation, website and report sections).
+- **Connor Gordon:** I completed the following activities throughout the project:
+  - Led data acquisition and cleaning for both collections in November and December
+  - Investigated historical player data and sources
+  - Acquisition package: created cleaning, acquire, and pipeline modules
+  - Worked on documentation, notebooks, and cheatsheet for organizational purposes 
+  - Drafted the Introduction, Data, Methods, and Limitations sections in the final report
+
 - **Andrew Givens:** TODO (e.g. analysis and visualization modules, tests, tag-source and price-outlier findings, Streamlit app, package documentation, tutorial).
 - **Brock Steenblik:** TODO (e.g. research question, exploratory data analysis, results and answer sections).
 
@@ -209,6 +254,8 @@ TODO: Next steps.
   what role it played, what we accepted, changed, or rejected, and how we
   verified the result. Each person should add their own part.
 -->
+
+- **Connor Gordon:** I had the aid of ChatGPT/Codex to help build and debug the acquisition and cleaning code, and check for data quality. I edited the writing, documentation, and narrowed suggestions to fit our project. AI assisted in source search for our project. Checks included automated tests, offline dataset rebuilds, and local report renders.
 
 TODO: Describe which AI tools each of us used, for what, and how we verified the results (for example, unit tests, checking outputs against the data, and rendering the tutorial from a fresh environment).
 
