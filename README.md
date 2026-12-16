@@ -2,6 +2,8 @@
 
 ## A Data Analysis of Indie Games on Steam
 
+[Project website](https://nacho9771.github.io/STAT386_Final_Project/) | [Streamlit app](https://stat386finalproject-dqy2rrbgnpm4ffbueappvjb.streamlit.app/)
+
 **For teammates: start with [cheatsheet.md](cheatsheet.md).** It identifies the final files, the two-step workflow, and the archived experiments.
 
 Guiding question: Among paid, content-screened Indie games released on Steam from 2020-2025, how are community tags associated with review-based popularity, accounting for release age and current undiscounted price?
