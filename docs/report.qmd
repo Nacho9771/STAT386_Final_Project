@@ -123,7 +123,7 @@ TODO: Describe the distribution (median, share with zero reviews) and why we use
 
 The above graph shows that a vast majority of indie games get very few reviews. Only 230 of the games in the dataset (around 3.16%) have over 1,000 reviews, and a mere 40 games (around 0.55%) have over 10,000 reviews. For reference, the biggest game on Steam (Counter-Strike 2) has over 10,000,000 reviews [as shown on its Steam page](https://store.steampowered.com/app/730/CounterStrike_2/#app_reviews_hash), while a typical indie game tends to get closer to 7 reviews (we opted to use the median rather than the mean because there are some very large outliers). Nevertheless, around 1 in 8 indie games from our dataset have no reviews at all (962 games, around 13.22%), which shows that there is a large amount of indie games on Steam that get very little attention.
 
-### Price and number of reviews
+### Price and age
 
 ```{python}
 #| echo: false
@@ -135,6 +135,14 @@ fig = plot_reviews_vs(games, "base_price_usd")
 TODO: Describe how reviews relate to price (and age, if you add that figure). This is why the question accounts for both.
 -->
 Interestingly, it appears that there is a positive correlation between an indie game's price and the number of reviews it receives. Although this is just correlation, it's possible that a higher price tag could be indicative of a game having higher quality (whether in terms of gameplay or bigger budgets), which could in turn attract more players. However, there is a chance that this relationship could also be due to high variance in the dataset, especially when considering that more than 57% of the games are $5 dollars or less, and that slightly less than 18% of the games are $10 or more dollars. This could potentially be something worth looking into with a larger dataset. 
+
+```{python}
+#| echo: false
+#| fig-cap: "Reviews versus undiscounted price. The black line follows the median within price bins."
+fig = plot_reviews_vs(games, "days_since_release")
+```
+
+Contrary to the above price section, it seems like there isn't much of a connection between a game's age and the number of reviews it has. Although there is a slightly positive trend in the black trend line, the rank correlation is around 0.1 and means that a game's age barely gives insight into its number of reviews. 
 
 ### Tags associated with more and fewer reviews
 
