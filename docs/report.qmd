@@ -250,7 +250,12 @@ TODO: Next steps.
 
 - **Connor Gordon:** TODO (e.g. data acquisition and both collections, cleaning and content screening, acquisition documentation, website and report sections).
 - **Andrew Givens:** TODO (e.g. analysis and visualization modules, tests, tag-source and price-outlier findings, Streamlit app, package documentation, tutorial).
-- **Brock Steenblik:** TODO (e.g. research question, exploratory data analysis, results and answer sections).
+- **Brock Steenblik:** 
+ - Helped Connor with considerations regarding data gathering (such as suggesting some sites to use)
+ - Did cursory EDA to determine the state of the dataset and if there were any holes in the data (such as identifying that around 90% of the ownership lower-bounds were 0)
+ - Did deeper EDA regarding the graphs used in the Streamlit app to understand what the data suggests about the answer to our guiding question
+ - Wrote the "Results" section of the report and added some graphs to it to help clarify given sections
+ - Wrote the "Answer to our question" of the report.
 
 ## Use of AI assistance
 
