@@ -9,7 +9,6 @@ execute:
   warning: false
   message: false
 ---
-
 ```{python}
 # Load the final dataset from our code in features.py
 from stat386_final_project.features import load_final_data
@@ -23,6 +22,15 @@ print(type(tags))
 print(type(games))
 
 print(f"{len(games):,} games and {len(tags):,} game–tag rows")
+```
+
+```{python}
+# Get an idea for the shape of the datasets as well as what information is contained in them
+print(f"Games dataframe shape: {games.shape}")
+print(f"Tags dataframe shape: {tags.shape}")
+
+print(f"\nColumns within games dataframe: \n{games.columns}")
+print(f"\nColumns within tags dataframe: \n{tags.columns}")
 ```
 
 ```{python}
@@ -72,6 +80,126 @@ print(f"Percentage of games with no current players: {len(games[games["players_c
 ```
 
 ```{python}
+# See which columns in tags dataframe are missing data 
+print(tags.isna().sum())
+```
+
+```{python}
+# Explore the tags in the tag dataframe
+tags.groupby("tag", as_index = False).agg(
+    Appearances = ("tag", "size"),
+    Total_Votes = ("votes", "sum")
+).sort_values("Total_Votes", ascending = False)
+```
+
+```{python}
+# Explore the distribution of reviews across the dataset
+
+print(len(games[games["review_total"] == 0]))
+print(len(games[games["review_total"] == 0])/len(games) * 100)
+print(len(games[games["review_total"] >= 1000]))
+print(len(games[games["review_total"] >= 1000])/len(games) * 100)
+print(len(games[games["review_total"] >= 10000]))
+print(len(games[games["review_total"] >= 10000])/len(games) * 100)
+```
+
+```{python}
+# Explore the distribution of reviews across the dataset
+
+print(len(games[games["review_total"] == 0]))
+print(len(games[games["review_total"] == 0])/len(games) * 100)
+print(len(games[games["review_total"] >= 1000]))
+print(len(games[games["review_total"] >= 1000])/len(games) * 100)
+print(len(games[games["review_total"] >= 10000]))
+print(len(games[games["review_total"] >= 10000])/len(games) * 100)
+```
+
+```{python}
+# Explore the amount of games released according to a game's age
+age_df = games.groupby("days_since_release").agg(
+    num_releases = ("days_since_release", "size")
+)
+print(max(age_df["num_releases"]))
+print(min(age_df["num_releases"]))
+age_df
+```
+
+```{python}
+# Look at the oldest games in the dataset
+games[games["days_since_release"] == max(games["days_since_release"])]
+```
+
+```{python}
+# Create a merged dataframe using a function from the package
+
+from stat386_final_project import tag_summary, compare_tag
+summary = tag_summary(games, tags)
+summary.head()
+```
+
+```{python}
+# Explore the relationship between median_price and median_reviews
+
+summary.groupby("median_price").agg(
+    total_median_reviews = ("median_reviews", "sum"),
+    median_median_reviews = ("median_reviews", "median")
+)
+```
+
+```{python}
+# Explore the costs of games within the games dataframe
+
+print(len(games[games["base_price_usd"] <= 5]))
+print(len(games[games["base_price_usd"] <= 5])/len(games) * 100)
+print(len(games[games["base_price_usd"] >= 10]))
+print(len(games[games["base_price_usd"] >= 10])/len(games) * 100)
+```
+
+```{python}
+# Explore the median costs of games within the summary dataframe
+
+print(len(summary[summary["median_price"] <= 5]))
+print(len(summary[summary["median_price"] <= 5])/len(summary) * 100)
+print(len(summary[summary["median_price"] >= 10]))
+print(len(summary[summary["median_price"] >= 10])/len(summary) * 100)
+```
+
+```{python}
+# Explore which details about specific tags
+summary[summary["tag"] == "Roguelike Deckbuilder"]
+```
+
+```{python}
+# Explore the 10 tags with the highest median_reviews
+summary.sort_values("median_reviews", ascending = False).head(10)
+```
+
+```{python}
+# Explore the 10 tags with the highest median_wilson
+summary.sort_values("median_wilson", ascending = False).head(10)
+```
+
+```{python}
+# Explore the most popular games within the summary dataframe as well as how often they appear in summary
+top_game_summary = summary.groupby("top_game").agg(
+    appearances = ("top_game", "size")
+)
+top_game_summary["appearance_percent"] = top_game_summary["appearances"] / len(summary) * 100
+top_game_summary.sort_values("appearances", ascending = False)
+```
+
+```{python}
+tag = "Roguelike Deckbuilder"
+games["release_year"] = (
+    games["release_date"].dt.year
+)
+by_year = compare_tag(games, tags, tag, by="release_year")
+table = by_year.pivot(index="release_year", columns="has_tag", values="pct_10_reviews")
+table.columns = [f"Without {tag}", f"With {tag}"]
+(table * 100).round(0).rename_axis("Release year")
+```
+
+```{python}
 import pandas as pd
 grouped = pd.merge(
     tags, games,
@@ -82,11 +210,5 @@ grouped
 ```
 
 ```{python}
-# Get a feel for the data through Pandas Grouping
-
-tags.groupby("tag", as_index = False).agg(
-    Total_Votes = ("votes", "size")
-).sort_values("Total_Votes", ascending=False)
+grouped[grouped["tag"] == "Roguelike Deckbuilder"][grouped["release_year"] == 2020]
 ```
-
-At a glance, it looks like the biggest tags are much more general descriptors (such as Action or Adventure) whereas the least voted-on tags are incredibly specific (such as Wolves, Documentary, or Samurai).
