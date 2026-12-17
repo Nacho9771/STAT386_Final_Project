@@ -39,28 +39,28 @@
     "href": "report.html",
     "title": "Technical Report",
     "section": "",
-    "text": "TODO: Introduction."
+    "text": "An indie game is a video game made by an individual creator or a small team, typically without the financial backing or creative oversight of a major game publisher. The gaming market has also been shaped in part by big gaming companies for decades. However, with the rise of Steam, community feedback, the internet, and opportunities for independent creators, indie game developers have become a popular subject of discussion in the gaming community. Indie games have also taken off through social media and streaming websites!\nOur project started with a broad question for our collective area of interest: “What makes an indie game successful on Steam?” This is a question with an answer that piques many indie game developers’ interest. After exploring the available data, testing several options to measure financial indicators, game ownership, and crowd acceptance, we narrowed our focus to popularity and used the number of reviews as our main measure. Thus, our question became:\n\nAmong paid, content-screened Indie games released on Steam from 2020–2025, how are community tags associated with review-based popularity, accounting for release age and current undiscounted price?\n\nCommunity tags describe genres, themes, and ways of playing the games. Therefore, comparing these groups lets us explore review activity and positive feedback, alongside ownership estimates and other variables available for games on Steam!"
   },
   {
     "objectID": "report.html#introduction",
     "href": "report.html#introduction",
     "title": "Technical Report",
     "section": "",
-    "text": "TODO: Introduction."
+    "text": "An indie game is a video game made by an individual creator or a small team, typically without the financial backing or creative oversight of a major game publisher. The gaming market has also been shaped in part by big gaming companies for decades. However, with the rise of Steam, community feedback, the internet, and opportunities for independent creators, indie game developers have become a popular subject of discussion in the gaming community. Indie games have also taken off through social media and streaming websites!\nOur project started with a broad question for our collective area of interest: “What makes an indie game successful on Steam?” This is a question with an answer that piques many indie game developers’ interest. After exploring the available data, testing several options to measure financial indicators, game ownership, and crowd acceptance, we narrowed our focus to popularity and used the number of reviews as our main measure. Thus, our question became:\n\nAmong paid, content-screened Indie games released on Steam from 2020–2025, how are community tags associated with review-based popularity, accounting for release age and current undiscounted price?\n\nCommunity tags describe genres, themes, and ways of playing the games. Therefore, comparing these groups lets us explore review activity and positive feedback, alongside ownership estimates and other variables available for games on Steam!"
   },
   {
     "objectID": "report.html#data",
     "href": "report.html#data",
     "title": "Technical Report",
     "section": "Data",
-    "text": "Data\n\nTODO: Data sources and acquisition.\nOur analysis uses Collection 2: 7,276 content-screened games, of which 7,242 remain after removing price outliers (see Methods)."
+    "text": "Data\n\nIn order to begin a proper data science project, we needed to acquire data and clean it. To do so, we selected candidates from an online game catalog, the Fronkon Games Steam catalog, pinned to a version published June 20, 2026. It covers games from many developers across Steam, and gave us a usable list of candidate app IDs for sampling. We identified 47,515 Indie candidates using community tags and used a genre fallback when catalog tags were missing. To randomize the order in which we checked candidates, we shuffled individual app IDs using seed 386. We then checked the Store metadata for paid games released in 2020–2025 and avoided selecting games by ownership or review counts to reduce selection based on popularity.\nOur data measurements that are found in our reproducible CSV files came from the following sources:\n\n\n\nSource\nInformation collected\n\n\n\n\nSteam Store metadata API\nNames, release dates, US prices, product types, developers, publishers, genres, and content descriptors\n\n\nSteamSpy API\nOwnership intervals, community tags, and playtime estimates\n\n\nSteam review API\nPositive, negative, and total reviews, plus reviews created in the first 90 UTC days from the listed release date\n\n\nSteam current-player API\nPlayers online when requested\n\n\nSteam Store pages\nCommunity tags when SteamSpy returned none\n\n\n\nWe began by collecting a few games, then gathered 1,000 eligible games in our first collection before content screening. Then, in order to make EDA more effective, we created a fresh dataset with the goal of obtaining 10,000 games. Our second collection ran from December 12th to December 13th, 2026. We checked 12,430 candidates and came up with 10,000 eligible games before applying the classroom content screen. For reproducibility and historical context, we kept the original dataset scraped in November.\nOur final cleaned CSV files are called games2.csv and game_tags2.csv, found in data/final/. The game table has one row per game, while the tag table has one row per game–tag pair. Both use appid as the join key. We created a JSON file called data_dictionary2.json that defines all of the column names for ease of analysis through the codebase. To document all of the data acquisition process, we created snapshots that include source timestamps, request parameters, response hashes, and aggregate review counts. The collector used request pacing and stop rules for rate limits and repeated failures so that our scraper would not overload the sources.\nOur final data analysis uses Collection 2: 7,276 content-screened games, of which 7,242 remain after removing price outliers (see Methods). Substantial counts of games were removed in order to preserve both the moral cleanliness and the digital cleanliness of our data. After this step, the data acquisition process was complete and the data was ready to be used for analysis and reproduction."
   },
   {
     "objectID": "report.html#methods",
     "href": "report.html#methods",
     "title": "Technical Report",
     "section": "Methods",
-    "text": "Methods\n\nTODO: Cleaning and analysis methods."
+    "text": "Methods\n\nOur methods combined automated data acquisition and cleaning with manual review of some outputs afterward.\nFirst, we parsed release dates, converted US prices from cents to dollars, and checked duplicate IDs, game–tag pairs, joins, and review totals in pursuit of making our data as unified and standardized as possible. We chose to leave our missing or failed responses blank to preserve the true absence of data and retain genuine zeros. Taht way, no missing data was conflicting with the data that had zeros. The loader combined six alternate tag spellings that we needed to address, so these tags were all merged together into one format. Review queries used the same filters for every game, including scanning all languages, identifying Steam specific purchases, and filtering for content that was off-topic in the reviews.\nAfter acquiring the data, we found that there were still some impurities with the content itself that we needed to address. Our data screening, meant to filter out immoral content, used Store content descriptors, tags, and title terms. It excluded flagged mature content and held games with incomplete evidence for review. Before analysis, we used a $100 base-price cutoff to exclude a cluster of 34 listings at $199.99 that were identified as scams. After completing these steps, we finally cleaned our data with a remaining total of 7,242 games.\n\nOur final analysis uses our Python package, pandas, NumPy, and matplotlib. We created a function tag_summary that makes unadjusted comparisons for tags on at least 50 games, and a compare_tag check that verified the selected tags within release years. The app also offers price-band and tag-source comparisons."
   },
   {
     "objectID": "report.html#results",
@@ -81,35 +81,35 @@
     "href": "report.html#limitations",
     "title": "Technical Report",
     "section": "Limitations",
-    "text": "Limitations\n\nTODO: Limitations."
+    "text": "Limitations\n\nAs with other data projects, there were a few data acquisition limitations that we encountered along the way. These limitations are listed below so that we acknowledge the limitations of our sample, analysis, and conclusions:\n\nReview activity: Only some buyers leave reviews, and reviewing rates vary between games.\nCollection timing: Tags and prices reflect collection time and may have changed since release. The first-90-day window uses currently available reviews and the listed Store release date, which may differ from an Early Access start.\nSample coverage: The pinned catalog, paid-game requirement, content screen, and price filter limit which games our conclusions cover, and missing tag evidence also kept some games out of the analysis. Therefore, this is a limited study based on the data with these parameters specifically.\nTag sources: Store-fallback games had fewer reviews than SteamSpy-tagged games. Provider differences can influence tag comparisons.\nOverlapping groups and other explanations: Games can have several tags, so the groups overlap. Release-year and price-band comparisons allow variation within each group, while budgets and marketing remain unmeasured. These observational comparisons cannot establish that a tag caused greater popularity.\nHistorical players: Monthly player histories were available for only 93 games in the original 1,000-game collection and favored popular titles. We left that experiment out of the main analysis.\n\nThese variables should be understood and factored into any conclusions or assumptions drawn from our data and analysis."
   },
   {
     "objectID": "report.html#next-steps",
     "href": "report.html#next-steps",
     "title": "Technical Report",
     "section": "Next steps",
-    "text": "Next steps\n\nTODO: Next steps."
+    "text": "Next steps\n\nGiven more time with this project, we found that there are a few things we could continue to explore:\n\nCompare tags in a model that accounts for release age and price together\nRepeat the comparisons using first-90-day reviews and separate tag sources to see how the findings change\nCollect observations over time to study changes in prices, tags, and player activity"
   },
   {
     "objectID": "report.html#contributions",
     "href": "report.html#contributions",
     "title": "Technical Report",
     "section": "Contributions",
-    "text": "Contributions\n\n\nConnor Gordon: TODO (e.g. data acquisition and both collections, cleaning and content screening, acquisition documentation, website and report sections).\nAndrew Givens: TODO (e.g. analysis and visualization modules, tests, tag-source and price-outlier findings, Streamlit app, package documentation, tutorial).\nBrock Steenblik: TODO (e.g. research question, exploratory data analysis, results and answer sections)."
+    "text": "Contributions\n\n\nConnor Gordon: I completed the following activities throughout the project:\n\nLed data acquisition and cleaning for both collections in November and December\nInvestigated historical player data and sources\nAcquisition package: created the clean, acquire, pipeline, and collect2 modules\nWorked on documentation, notebooks, and cheatsheet for organizational purposes\nDrafted the Introduction, Data, Methods, and Limitations sections in the final report\n\nAndrew Givens: TODO (e.g. analysis and visualization modules, tests, tag-source and price-outlier findings, Streamlit app, package documentation, tutorial).\nBrock Steenblik: TODO (e.g. research question, exploratory data analysis, results and answer sections)."
   },
   {
     "objectID": "report.html#use-of-ai-assistance",
     "href": "report.html#use-of-ai-assistance",
     "title": "Technical Report",
     "section": "Use of AI assistance",
-    "text": "Use of AI assistance\n\nTODO: Describe which AI tools each of us used, for what, and how we verified the results (for example, unit tests, checking outputs against the data, and rendering the tutorial from a fresh environment)."
+    "text": "Use of AI assistance\n\n\nConnor Gordon: I had the aid of ChatGPT/Codex to help build and debug the acquisition and cleaning code, and check for data quality. I edited the writing, documentation, and narrowed suggestions to fit our project. AI assisted in source search for our project. Checks included automated tests, offline dataset rebuilds, and local report renders.\n\nTODO: Describe which AI tools each of us used, for what, and how we verified the results (for example, unit tests, checking outputs against the data, and rendering the tutorial from a fresh environment)."
   },
   {
     "objectID": "report.html#references",
     "href": "report.html#references",
     "title": "Technical Report",
     "section": "References",
-    "text": "References\n\n\nSteam Store API and Steam Web API (IUserReviewsService). Valve Corporation. https://partner.steamgames.com/doc/webapi/IUserReviewsService\nSteamSpy API. https://steamspy.com/api.php\nTODO: Reference catalog used for sampling (name, publisher, date, link)."
+    "text": "References\n\n\nFronkon Games. Steam Games Dataset, June 20, 2026 version. Pinned catalog.\nValve Corporation. Steam Store app details API.\nValve Corporation. Steam Tags documentation.\nValve Corporation. Steam review API: IUserReviewsService.\nValve Corporation. Current-player API: ISteamUserStats.\nSteamSpy. API documentation and methodology.\nSteam Charts. About the data."
   },
   {
     "objectID": "index.html",

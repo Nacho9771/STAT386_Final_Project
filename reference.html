@@ -313,7 +313,7 @@ window.Quarto = {
 <li>Six tags spelled differently by SteamSpy and the Steam Store (e.g.&nbsp;“Roguelite” vs.&nbsp;“Rogue-lite”) are merged, so each tag is counted once.</li>
 </ul>
 <p><strong>Assumptions:</strong> the CSVs were produced by this project’s cleaning step. Keep the two tables separate. Merging them directly repeats each game once per tag, which distorts any summary of games; use <code>tag_matrix</code> to combine them instead.</p>
-<div id="81641755" class="cell" data-execution_count="2">
+<div id="7725888a" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> stat386_final_project <span class="im">import</span> load_final_data</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>games, tags <span class="op">=</span> load_final_data(DATA, version<span class="op">=</span><span class="dv">2</span>)</span>
@@ -401,7 +401,7 @@ window.Quarto = {
 </table>
 <p><strong>Returns</strong> copies of both tables without the excluded games. A game with a missing price is kept.</p>
 <p><strong>Why it exists:</strong> almost every game in our data costs under $30. Collection 2 also contains 34 listings at exactly $199.99, often near-identical titles from the same developer, with reviews describing them as scams. They aren’t comparable to ordinary indie games, so our report and app exclude them with this explicit, reproducible rule instead of deleting rows by hand.</p>
-<div id="ed397be4" class="cell" data-execution_count="3">
+<div id="352a6026" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> stat386_final_project <span class="im">import</span> drop_price_outliers</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>games, tags <span class="op">=</span> drop_price_outliers(games, tags)</span>
@@ -452,7 +452,7 @@ window.Quarto = {
 \text{LB} = \frac{\hat p + \dfrac{z^2}{2n} - z\sqrt{\dfrac{\hat p(1-\hat p)}{n} + \dfrac{z^2}{4n^2}}}{1 + \dfrac{z^2}{n}}
 \]</span></p>
 <p>A game with <strong>zero reviews returns <code>NaN</code></strong>, not 0: its quality is unknown, not bad.</p>
-<div id="64bda81b" class="cell" data-execution_count="4">
+<div id="74321155" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> stat386_final_project <span class="im">import</span> wilson_lower_bound</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>wilson_lower_bound([<span class="dv">1</span>, <span class="dv">3</span>, <span class="dv">900</span>, <span class="dv">0</span>], [<span class="dv">1</span>, <span class="dv">3</span>, <span class="dv">1000</span>, <span class="dv">0</span>]).<span class="bu">round</span>(<span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -496,7 +496,7 @@ dtype: float64</code></pre>
 </tr>
 </tbody>
 </table>
-<div id="5056bb7e" class="cell" data-execution_count="5">
+<div id="3a01a82c" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> stat386_final_project <span class="im">import</span> add_review_features</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>games <span class="op">=</span> add_review_features(games)</span>
@@ -599,7 +599,7 @@ dtype: float64</code></pre>
 </table>
 <p><strong>Returns</strong> a DataFrame indexed by <code>appid</code>, with tags ordered from most to least common. <code>1</code> means the game has the tag and <code>0</code> means it doesn’t. A game with <strong>no tag data at all</strong> gets <code>&lt;NA&gt;</code> in every column, because whether it has the tags is unknown.</p>
 <p>Only whether a game has a tag is used. Tag vote counts are ignored, because SteamSpy votes and Steam Store tag counts are not on the same scale.</p>
-<div id="a3dd3b9c" class="cell" data-execution_count="6">
+<div id="63051151" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> stat386_final_project <span class="im">import</span> tag_matrix</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>matrix <span class="op">=</span> tag_matrix(games, tags, min_games<span class="op">=</span><span class="dv">50</span>)</span>
@@ -724,7 +724,7 @@ dtype: float64</code></pre>
 </tbody>
 </table>
 <p><strong>Caution:</strong> this is a descriptive, unadjusted comparison. Release age, price, and tag source are all associated with review counts. Games whose tags came from the Store fallback are mostly recent releases with fewer reviews, so a high <code>pct_store_tags</code> can make a tag look less popular. Use <code>compare_tag</code> to check a result within groups. A tag carried by every game has nothing to compare against, so its ratio is <code>NaN</code>.</p>
-<div id="e174217c" class="cell" data-execution_count="7">
+<div id="27997857" class="cell" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> stat386_final_project <span class="im">import</span> tag_summary</span>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>summary <span class="op">=</span> tag_summary(games, tags, min_games<span class="op">=</span><span class="dv">50</span>)</span>
@@ -828,7 +828,7 @@ dtype: float64</code></pre>
 </tbody>
 </table>
 <p><strong>Returns</strong> one row per (group, <code>has_tag</code>) combination with <code>n_games</code>, <code>median_reviews</code>, <code>pct_10_reviews</code>, and <code>median_wilson</code>. Without <code>by</code>, there are just two rows. Games with no tag data are left out. Check <code>n_games</code>, since medians from small groups are unstable.</p>
-<div id="5c7943a1" class="cell" data-execution_count="8">
+<div id="93a6b6c0" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> stat386_final_project <span class="im">import</span> compare_tag</span>
 <span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>games[<span class="st">"release_year"</span>] <span class="op">=</span> games[<span class="st">"release_date"</span>].dt.year</span>
@@ -898,7 +898,7 @@ dtype: float64</code></pre>
 <h3 class="anchored" data-anchor-id="plot_review_distribution"><code>plot_review_distribution</code></h3>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>plot_review_distribution(games) <span class="op">-&gt;</span> Figure</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Histogram of review counts on a log scale, with the median marked. Requires <code>review_total</code>.</p>
-<div id="203789c4" class="cell" data-execution_count="9">
+<div id="bafebfd5" class="cell" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> stat386_final_project <span class="im">import</span> plot_review_distribution</span>
 <span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> plot_review_distribution(games)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -915,7 +915,7 @@ dtype: float64</code></pre>
 <h3 class="anchored" data-anchor-id="plot_tag_comparison"><code>plot_tag_comparison</code></h3>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>plot_tag_comparison(summary, top_n<span class="op">=</span><span class="dv">10</span>) <span class="op">-&gt;</span> Figure</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Dot plot of the <code>top_n</code> tags most and least associated with review counts, from the output of <code>tag_summary</code>. Each dot shows the <code>review_ratio</code> on a log axis, so 2× and ½× sit the same distance from 1×. Hollow dots mark tags with a high share of Store-sourced tags, as a reminder that part of their result may reflect the data source.</p>
-<div id="e604899c" class="cell" data-execution_count="10">
+<div id="54e8ad28" class="cell" data-execution_count="10">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> stat386_final_project <span class="im">import</span> plot_tag_comparison</span>
 <span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> plot_tag_comparison(summary, top_n<span class="op">=</span><span class="dv">8</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -932,7 +932,7 @@ dtype: float64</code></pre>
 <h3 class="anchored" data-anchor-id="plot_reviews_vs"><code>plot_reviews_vs</code></h3>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>plot_reviews_vs(games, column) <span class="op">-&gt;</span> Figure</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Scatterplot of log reviews against a numeric column, such as <code>"base_price_usd"</code> or <code>"days_since_release"</code>, with a line through the median in bins. Values beyond the 99th percentile are hidden, and the title says how many. Requires <code>add_review_features</code> first; raises <code>ValueError</code> if it hasn’t been run or if <code>column</code> doesn’t exist.</p>
-<div id="10ca0603" class="cell" data-execution_count="11">
+<div id="c9ce9f8d" class="cell" data-execution_count="11">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> stat386_final_project <span class="im">import</span> plot_reviews_vs</span>
 <span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> plot_reviews_vs(games, <span class="st">"base_price_usd"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>

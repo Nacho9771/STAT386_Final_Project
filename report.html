@@ -226,7 +226,12 @@ ul.task-list li input[type="checkbox"] {
   - Scope: paid indie games, released 2020–2025, content-screened.
   SOURCES: docs/FinalProjectProgressUpdate.qmd ("Introduction").
 -->
-<p>TODO: Introduction.</p>
+<p>An indie game is a video game made by an individual creator or a small team, typically without the financial backing or creative oversight of a major game publisher. The gaming market has also been shaped in part by big gaming companies for decades. However, with the rise of Steam, community feedback, the internet, and opportunities for independent creators, indie game developers have become a popular subject of discussion in the gaming community. Indie games have also taken off through social media and streaming websites!</p>
+<p>Our project started with a broad question for our collective area of interest: <em>“What makes an indie game successful on Steam?”</em> This is a question with an answer that piques many indie game developers’ interest. After exploring the available data, testing several options to measure financial indicators, game ownership, and crowd acceptance, we narrowed our focus to popularity and used the number of reviews as our main measure. Thus, our question became:</p>
+<blockquote class="blockquote">
+<p><em>Among paid, content-screened Indie games released on Steam from 2020–2025, how are community tags associated with review-based popularity, accounting for release age and current undiscounted price?</em></p>
+</blockquote>
+<p>Community tags describe genres, themes, and ways of playing the games. Therefore, comparing these groups lets us explore review activity and positive feedback, alongside ownership estimates and other variables available for games on Steam!</p>
 </section>
 <section id="data" class="level2">
 <h2 class="anchored" data-anchor-id="data">Data</h2>
@@ -243,8 +248,41 @@ ul.task-list li input[type="checkbox"] {
   SOURCES: docs/data_acquisition.md, docs/FinalProjectProgressUpdate.qmd
   ("History of the Project", "Data and Acquisition"), cheatsheet.md.
 -->
-<p>TODO: Data sources and acquisition.</p>
-<p>Our analysis uses Collection 2: 7,276 content-screened games, of which 7,242 remain after removing price outliers (see Methods).</p>
+<p>In order to begin a proper data science project, we needed to acquire data and clean it. To do so, we selected candidates from an online game catalog, the <a href="https://huggingface.co/datasets/FronkonGames/steam-games-dataset/blob/6c21457b9ebf0a6a7f5b91e11281d65d456ea30e/games.csv">Fronkon Games Steam catalog</a>, pinned to a version published June 20, 2026. It covers games from many developers across Steam, and gave us a usable list of candidate app IDs for sampling. We identified 47,515 Indie candidates using community tags and used a genre fallback when catalog tags were missing. To randomize the order in which we checked candidates, we shuffled individual app IDs using seed 386. We then checked the Store metadata for paid games released in 2020–2025 and avoided selecting games by ownership or review counts to reduce selection based on popularity.</p>
+<p>Our data measurements that are found in our reproducible CSV files came from the following sources:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Information collected</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="https://store.steampowered.com/api/appdetails">Steam Store metadata API</a></td>
+<td>Names, release dates, US prices, product types, developers, publishers, genres, and content descriptors</td>
+</tr>
+<tr class="even">
+<td><a href="https://steamspy.com/api.php">SteamSpy API</a></td>
+<td>Ownership intervals, community tags, and playtime estimates</td>
+</tr>
+<tr class="odd">
+<td><a href="https://partner.steamgames.com/doc/webapi/IUserReviewsService">Steam review API</a></td>
+<td>Positive, negative, and total reviews, plus reviews created in the first 90 UTC days from the listed release date</td>
+</tr>
+<tr class="even">
+<td><a href="https://partner.steamgames.com/doc/webapi/ISteamUserStats">Steam current-player API</a></td>
+<td>Players online when requested</td>
+</tr>
+<tr class="odd">
+<td>Steam Store pages</td>
+<td>Community tags when SteamSpy returned none</td>
+</tr>
+</tbody>
+</table>
+<p>We began by collecting a few games, then gathered 1,000 eligible games in our first collection before content screening. Then, in order to make EDA more effective, we created a fresh dataset with the goal of obtaining 10,000 games. Our second collection ran from December 12th to December 13th, 2026. We checked 12,430 candidates and came up with 10,000 eligible games before applying the classroom content screen. For reproducibility and historical context, we kept the original dataset scraped in November.</p>
+<p>Our final cleaned CSV files are called <code>games2.csv</code> and <code>game_tags2.csv</code>, found in <code>data/final/</code>. The game table has one row per game, while the tag table has one row per game–tag pair. Both use <code>appid</code> as the join key. We created a JSON file called <a href="https://github.com/Nacho9771/STAT386_Final_Project/blob/main/data/final/data_dictionary2.json">data_dictionary2.json</a> that defines all of the column names for ease of analysis through the codebase. To document all of the data acquisition process, we created snapshots that include source timestamps, request parameters, response hashes, and aggregate review counts. The collector used request pacing and stop rules for rate limits and repeated failures so that our scraper would not overload the sources.</p>
+<p>Our final data analysis uses Collection 2: 7,276 content-screened games, of which 7,242 remain after removing price outliers (see Methods). Substantial counts of games were removed in order to preserve both the moral cleanliness and the digital cleanliness of our data. After this step, the data acquisition process was complete and the data was ready to be used for analysis and reproduction.</p>
 </section>
 <section id="methods" class="level2">
 <h2 class="anchored" data-anchor-id="methods">Methods</h2>
@@ -264,7 +302,13 @@ ul.task-list li input[type="checkbox"] {
     games are mostly recent with fewer reviews).
   SOURCES: docs/reference.qmd (function explanations), docs/data_acquisition.md.
 -->
-<p>TODO: Cleaning and analysis methods.</p>
+<p>Our methods combined automated data acquisition and cleaning with manual review of some outputs afterward.</p>
+<p>First, we parsed release dates, converted US prices from cents to dollars, and checked duplicate IDs, game–tag pairs, joins, and review totals in pursuit of making our data as unified and standardized as possible. We chose to leave our missing or failed responses blank to preserve the true absence of data and retain genuine zeros. Taht way, no missing data was conflicting with the data that had zeros. The loader combined six alternate tag spellings that we needed to address, so these tags were all merged together into one format. Review queries used the same filters for every game, including scanning all languages, identifying Steam specific purchases, and filtering for content that was off-topic in the reviews.</p>
+<p>After acquiring the data, we found that there were still some impurities with the content itself that we needed to address. Our data screening, meant to filter out immoral content, used Store content descriptors, tags, and title terms. It excluded flagged mature content and held games with incomplete evidence for review. Before analysis, we used a $100 base-price cutoff to exclude a cluster of 34 listings at $199.99 that were identified as scams. After completing these steps, we finally cleaned our data with a remaining total of 7,242 games.</p>
+<!-- Proposal, can be removed becuase idk what's happening too much in the EDA world lol
+In the onset of our project, we considered using game ownership to determine the popularity of the game, but found some issues. Most ownership estimates fell in SteamSpy's `0 .. 20,000` interval, so review counts gave us finer comparisons (we also concluded that there is a possibility that games could be previously free through promotions or discounts, so this was an unreliable indicator). Now that our data focused on the review counts, we summarized the counts with medians and used `log(1 + review_total)` to handle the skew while retaining zero-review games. We also wanted to analyze the tags of the games, and thus created a tag chart, which continued to exponentiate the differences in review counts. To narrow down the data further, we examined the share of games with at least ten reviews. Wilson lower bounds summarize positive-review shares while accounting for sample size.
+-->
+<p>Our final analysis uses our Python package, pandas, NumPy, and matplotlib. We created a function <code>tag_summary</code> that makes unadjusted comparisons for tags on at least 50 games, and a <code>compare_tag</code> check that verified the selected tags within release years. The app also offers price-band and tag-source comparisons.</p>
 </section>
 <section id="results" class="level2">
 <h2 class="anchored" data-anchor-id="results">Results</h2>
@@ -276,7 +320,7 @@ ul.task-list li input[type="checkbox"] {
 -->
 <section id="most-indie-games-get-very-few-reviews" class="level3">
 <h3 class="anchored" data-anchor-id="most-indie-games-get-very-few-reviews">Most indie games get very few reviews</h3>
-<div id="8b66fab1" class="cell" data-execution_count="2">
+<div id="be9d0e1a" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -290,7 +334,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="price-and-release-age" class="level3">
 <h3 class="anchored" data-anchor-id="price-and-release-age">Price and release age</h3>
-<div id="f87c7163" class="cell" data-execution_count="3">
+<div id="d0e83606" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -304,7 +348,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="tags-associated-with-more-and-fewer-reviews" class="level3">
 <h3 class="anchored" data-anchor-id="tags-associated-with-more-and-fewer-reviews">Tags associated with more and fewer reviews</h3>
-<div id="b08e41b4" class="cell" data-execution_count="4">
+<div id="5a2c6ed6" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -318,7 +362,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="do-the-tag-differences-hold-within-release-years-and-price-ranges" class="level3">
 <h3 class="anchored" data-anchor-id="do-the-tag-differences-hold-within-release-years-and-price-ranges">Do the tag differences hold within release years and price ranges?</h3>
-<div id="68b0facc" class="cell" data-execution_count="5">
+<div id="57a06b84" class="cell" data-execution_count="5">
 <div class="cell-output cell-output-display" data-execution_count="5">
 <div>
 
@@ -401,7 +445,16 @@ ul.task-list li input[type="checkbox"] {
   - Associations only; tags, genre, budget, and marketing are intertwined.
   - Historical player counts could not be obtained (summarize the attempts).
 -->
-<p>TODO: Limitations.</p>
+<p>As with other data projects, there were a few data acquisition limitations that we encountered along the way. These limitations are listed below so that we acknowledge the limitations of our sample, analysis, and conclusions:</p>
+<ul>
+<li><strong>Review activity:</strong> Only some buyers leave reviews, and reviewing rates vary between games.</li>
+<li><strong>Collection timing:</strong> Tags and prices reflect collection time and may have changed since release. The first-90-day window uses currently available reviews and the listed Store release date, which may differ from an Early Access start.</li>
+<li><strong>Sample coverage:</strong> The pinned catalog, paid-game requirement, content screen, and price filter limit which games our conclusions cover, and missing tag evidence also kept some games out of the analysis. Therefore, this is a limited study based on the data with these parameters specifically.</li>
+<li><strong>Tag sources:</strong> Store-fallback games had fewer reviews than SteamSpy-tagged games. Provider differences can influence tag comparisons.</li>
+<li><strong>Overlapping groups and other explanations:</strong> Games can have several tags, so the groups overlap. Release-year and price-band comparisons allow variation within each group, while budgets and marketing remain unmeasured. These observational comparisons cannot establish that a tag caused greater popularity.</li>
+<li><strong>Historical players:</strong> Monthly player histories were available for only 93 games in the original 1,000-game collection and favored popular titles. We left that experiment out of the main analysis.</li>
+</ul>
+<p>These variables should be understood and factored into any conclusions or assumptions drawn from our data and analysis.</p>
 </section>
 <section id="next-steps" class="level2">
 <h2 class="anchored" data-anchor-id="next-steps">Next steps</h2>
@@ -411,13 +464,25 @@ ul.task-list li input[type="checkbox"] {
   dated reviews; tag "competition" (how crowded a tag is across all of
   Steam, via SteamSpy's tag endpoint); a hosted version of collect_games.
 -->
-<p>TODO: Next steps.</p>
+<p>Given more time with this project, we found that there are a few things we could continue to explore:</p>
+<ul>
+<li>Compare tags in a model that accounts for release age and price together</li>
+<li>Repeat the comparisons using first-90-day reviews and separate tag sources to see how the findings change</li>
+<li>Collect observations over time to study changes in prices, tags, and player activity</li>
+</ul>
 </section>
 <section id="contributions" class="level2">
 <h2 class="anchored" data-anchor-id="contributions">Contributions</h2>
 <!-- EVERYONE: each person checks and edits their own entry. -->
 <ul>
-<li><strong>Connor Gordon:</strong> TODO (e.g.&nbsp;data acquisition and both collections, cleaning and content screening, acquisition documentation, website and report sections).</li>
+<li><strong>Connor Gordon:</strong> I completed the following activities throughout the project:
+<ul>
+<li>Led data acquisition and cleaning for both collections in November and December</li>
+<li>Investigated historical player data and sources</li>
+<li>Acquisition package: created the <code>clean</code>, <code>acquire</code>, <code>pipeline</code>, and <code>collect2</code> modules</li>
+<li>Worked on documentation, notebooks, and cheatsheet for organizational purposes</li>
+<li>Drafted the Introduction, Data, Methods, and Limitations sections in the final report</li>
+</ul></li>
 <li><strong>Andrew Givens:</strong> TODO (e.g.&nbsp;analysis and visualization modules, tests, tag-source and price-outlier findings, Streamlit app, package documentation, tutorial).</li>
 <li><strong>Brock Steenblik:</strong> TODO (e.g.&nbsp;research question, exploratory data analysis, results and answer sections).</li>
 </ul>
@@ -429,15 +494,22 @@ ul.task-list li input[type="checkbox"] {
   what role it played, what we accepted, changed, or rejected, and how we
   verified the result. Each person should add their own part.
 -->
+<ul>
+<li><strong>Connor Gordon:</strong> I had the aid of ChatGPT/Codex to help build and debug the acquisition and cleaning code, and check for data quality. I edited the writing, documentation, and narrowed suggestions to fit our project. AI assisted in source search for our project. Checks included automated tests, offline dataset rebuilds, and local report renders.</li>
+</ul>
 <p>TODO: Describe which AI tools each of us used, for what, and how we verified the results (for example, unit tests, checking outputs against the data, and rendering the tutorial from a fresh environment).</p>
 </section>
 <section id="references" class="level2">
 <h2 class="anchored" data-anchor-id="references">References</h2>
 <!-- Cite data sources and any outside material referenced above. -->
 <ul>
-<li>Steam Store API and Steam Web API (<code>IUserReviewsService</code>). Valve Corporation. <a href="https://partner.steamgames.com/doc/webapi/IUserReviewsService" class="uri">https://partner.steamgames.com/doc/webapi/IUserReviewsService</a></li>
-<li>SteamSpy API. <a href="https://steamspy.com/api.php" class="uri">https://steamspy.com/api.php</a></li>
-<li>TODO: Reference catalog used for sampling (name, publisher, date, link).</li>
+<li>Fronkon Games. <em>Steam Games Dataset</em>, June 20, 2026 version. <a href="https://huggingface.co/datasets/FronkonGames/steam-games-dataset/blob/6c21457b9ebf0a6a7f5b91e11281d65d456ea30e/games.csv">Pinned catalog</a>.</li>
+<li>Valve Corporation. <a href="https://store.steampowered.com/api/appdetails">Steam Store app details API</a>.</li>
+<li>Valve Corporation. <a href="https://partner.steamgames.com/doc/store/tags">Steam Tags documentation</a>.</li>
+<li>Valve Corporation. <a href="https://partner.steamgames.com/doc/webapi/IUserReviewsService">Steam review API: IUserReviewsService</a>.</li>
+<li>Valve Corporation. <a href="https://partner.steamgames.com/doc/webapi/ISteamUserStats">Current-player API: ISteamUserStats</a>.</li>
+<li>SteamSpy. <a href="https://steamspy.com/api.php">API documentation</a> and <a href="https://steamspy.com/about">methodology</a>.</li>
+<li>Steam Charts. <a href="https://steamcharts.com/about">About the data</a>.</li>
 </ul>
 
 
