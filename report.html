@@ -31,7 +31,7 @@ ul.task-list li input[type="checkbox"] {
 </style>
 
 
-<script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.min.js" integrity="sha384-ZvpUoO/+PpLXR1lu4jmpXWu80pZlYUAfxl5NsBMWOEPSjUn/6Z/hRTt8+pR6L4N2" crossorigin="anonymous"></script><script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
 <script src="site_libs/quarto-nav/headroom.min.js"></script>
 <script src="site_libs/clipboard/clipboard.min.js"></script>
 <script src="site_libs/quarto-search/autocomplete.umd.js"></script>
@@ -75,9 +75,6 @@ ul.task-list li input[type="checkbox"] {
     "search-label": "Search"
   }
 }</script>
-<script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>
-
-<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
 
 
 </head>
@@ -148,7 +145,7 @@ ul.task-list li input[type="checkbox"] {
   <li><a href="#results" id="toc-results" class="nav-link" data-scroll-target="#results">Results</a>
   <ul class="collapse">
   <li><a href="#most-indie-games-get-very-few-reviews" id="toc-most-indie-games-get-very-few-reviews" class="nav-link" data-scroll-target="#most-indie-games-get-very-few-reviews">Most indie games get very few reviews</a></li>
-  <li><a href="#price-and-release-age" id="toc-price-and-release-age" class="nav-link" data-scroll-target="#price-and-release-age">Price and release age</a></li>
+  <li><a href="#price-and-age" id="toc-price-and-age" class="nav-link" data-scroll-target="#price-and-age">Price and age</a></li>
   <li><a href="#tags-associated-with-more-and-fewer-reviews" id="toc-tags-associated-with-more-and-fewer-reviews" class="nav-link" data-scroll-target="#tags-associated-with-more-and-fewer-reviews">Tags associated with more and fewer reviews</a></li>
   <li><a href="#do-the-tag-differences-hold-within-release-years-and-price-ranges" id="toc-do-the-tag-differences-hold-within-release-years-and-price-ranges" class="nav-link" data-scroll-target="#do-the-tag-differences-hold-within-release-years-and-price-ranges">Do the tag differences hold within release years and price ranges?</a></li>
   </ul></li>
@@ -320,21 +317,24 @@ In the onset of our project, we considered using game ownership to determine the
 -->
 <section id="most-indie-games-get-very-few-reviews" class="level3">
 <h3 class="anchored" data-anchor-id="most-indie-games-get-very-few-reviews">Most indie games get very few reviews</h3>
-<div id="fe153a69" class="cell" data-execution_count="2">
+<div id="6c3738bd" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="report_files/figure-html/cell-3-output-1.png" width="760" height="422" class="figure-img"></p>
-<figcaption>Distribution of review counts (log scale).</figcaption>
+<figcaption>Distribution of review counts (log scale used to condense the information presented).</figcaption>
 </figure>
 </div>
 </div>
 </div>
-<p>TODO: Describe the distribution (median, share with zero reviews) and why we use medians and a log scale.</p>
+<!--
+TODO: Describe the distribution (median, share with zero reviews) and why we use medians and a log scale.
+-->
+<p>The above graph shows that a vast majority of indie games get very few reviews. Only 230 of the games in the dataset (around 3.16%) have over 1,000 reviews, and a mere 40 games (around 0.55%) have over 10,000 reviews. For reference, the biggest game on Steam (Counter-Strike 2) has over 10,000,000 reviews <a href="https://store.steampowered.com/app/730/CounterStrike_2/#app_reviews_hash">as shown on its Steam page</a>, while a typical indie game tends to get closer to 7 reviews (we opted to use the median rather than the mean because there are some very large outliers). Nevertheless, around 1 in 8 indie games from our dataset have no reviews at all (962 games, around 13.22%), which shows that there is a large amount of indie games on Steam that get very little attention.</p>
 </section>
-<section id="price-and-release-age" class="level3">
-<h3 class="anchored" data-anchor-id="price-and-release-age">Price and release age</h3>
-<div id="5b16f9db" class="cell" data-execution_count="3">
+<section id="price-and-age" class="level3">
+<h3 class="anchored" data-anchor-id="price-and-age">Price and age</h3>
+<div id="fde54d5a" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -344,80 +344,53 @@ In the onset of our project, we considered using game ownership to determine the
 </div>
 </div>
 </div>
-<p>TODO: Describe how reviews relate to price (and age, if you add that figure). This is why the question accounts for both.</p>
-</section>
-<section id="tags-associated-with-more-and-fewer-reviews" class="level3">
-<h3 class="anchored" data-anchor-id="tags-associated-with-more-and-fewer-reviews">Tags associated with more and fewer reviews</h3>
-<div id="dfce41e3" class="cell" data-execution_count="4">
+<!--
+TODO: Describe how reviews relate to price (and age, if you add that figure). This is why the question accounts for both.
+-->
+<p>Interestingly, it appears that there is a positive correlation between an indie game’s price and the number of reviews it receives. Although this is just correlation, it’s possible that a higher price tag could be indicative of a game having higher quality (whether in terms of gameplay or bigger budgets), which could in turn attract more players. However, there is a chance that this relationship could also be due to high variance in the dataset, especially when considering that more than 57% of the games are $5 dollars or less, and that slightly less than 18% of the games are $10 or more dollars. This could potentially be something worth looking into with a larger dataset.</p>
+<div id="4f63e4c3" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="report_files/figure-html/cell-5-output-1.png" width="877" height="861" class="figure-img"></p>
+<p><img src="report_files/figure-html/cell-5-output-1.png" width="761" height="422" class="figure-img"></p>
+<figcaption>Reviews versus days since release. The black line follows the median within price bins.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Contrary to the above price section, it seems like there isn’t much of a connection between a game’s age and the number of reviews it has. Although there is a slightly positive trend in the black trend line, the rank correlation is around 0.1 and means that a game’s age barely gives insight into its number of reviews. Part of the reason the correlation is so low is because most reviews come right after launch. For a typical game, half of all its reviews came in the first 90 days (and first-90-day reviews correlate about 0.91 with total reviews). Very few reviews come out once a game is past launch, so an older game won’t have many more reviews than a newer game, hence the lower correlation.</p>
+</section>
+<section id="tags-associated-with-more-and-fewer-reviews" class="level3">
+<h3 class="anchored" data-anchor-id="tags-associated-with-more-and-fewer-reviews">Tags associated with more and fewer reviews</h3>
+<div id="a9e938d6" class="cell" data-execution_count="5">
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="report_files/figure-html/cell-6-output-1.png" width="877" height="861" class="figure-img"></p>
 <figcaption>Tags with the largest unadjusted differences in typical review counts. Hollow dots mark tags whose games often used Store-fallback tags.</figcaption>
 </figure>
 </div>
 </div>
 </div>
-<p>TODO: Which tags stand out, in each direction? Note these are unadjusted.</p>
+<!--
+TODO: Which tags stand out, in each direction? Note these are unadjusted.
+-->
+<p>The above graph shows an unadjusted summary of which tags tend to be more or less popular within the realm of indie games on Steam. An interesting detail to note is that some of the least popular indie game tags from the graph are from incredibly popular genres such as Hero Shooters (which include games like <a href="https://store.steampowered.com/app/2767030/Marvel_Rivals/">Marvel Rivals</a> and <a href="https://store.steampowered.com/app/440/Team_Fortress_2/">Team Fortress 2</a>), Third-Person Shooters (such as <a href="https://store.steampowered.com/app/230410/Warframe/">Warframe</a>), and 2D Fighters (such as <a href="https://store.steampowered.com/app/1364780/Street_Fighter_6/">Street Fighter 6</a>). Although some of the unpopular listed genres are somewhat niche (such as the Runner genre), it seems that indie games within already popular genres may get passed by simply because those genre niches are already filled.</p>
+<p>Among the successful tags, it seems like many of them share a quality of having artistic creativity (such as with the Great Soundtrack, Narrative, or Beautiful tags) or catering to a certain tone/mood (such as with the Wholesome and Cozy tags). Some tags also point towards certain genres that may not currently be as popular outside of non-indie spaces, as shown with the Roguelike Deckbuilder tag (which may not be well-known as a genre outside of gaming spaces) or Turn-Based (which definitely is a popular genre, though likely less so in Triple-A spaces). That being said, both the Roguelike Deckbuilder tag and the Turn-Based tag are fairly small and consequently could be prone to increased variance. This suggests that indie games that <em>can</em> fill unique and underrepresented niches may draw more attention than indie games that do not.</p>
 </section>
 <section id="do-the-tag-differences-hold-within-release-years-and-price-ranges" class="level3">
 <h3 class="anchored" data-anchor-id="do-the-tag-differences-hold-within-release-years-and-price-ranges">Do the tag differences hold within release years and price ranges?</h3>
-<div id="41a94f7f" class="cell" data-execution_count="5">
-<div class="cell-output cell-output-display" data-execution_count="5">
+<div id="58bfb39a" class="cell" data-execution_count="6">
+<div class="cell-output cell-output-display">
 <div>
-
-
-<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
-<thead>
-<tr class="header">
-<th data-quarto-table-cell-role="th"></th>
-<th data-quarto-table-cell-role="th">Without Rogue-lite</th>
-<th data-quarto-table-cell-role="th">With Rogue-lite</th>
-</tr>
-<tr class="even">
-<th data-quarto-table-cell-role="th">Release year</th>
-<th data-quarto-table-cell-role="th"></th>
-<th data-quarto-table-cell-role="th"></th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<th data-quarto-table-cell-role="th">2020</th>
-<td>50.0</td>
-<td>57.0</td>
-</tr>
-<tr class="even">
-<th data-quarto-table-cell-role="th">2021</th>
-<td>51.0</td>
-<td>66.0</td>
-</tr>
-<tr class="odd">
-<th data-quarto-table-cell-role="th">2022</th>
-<td>47.0</td>
-<td>51.0</td>
-</tr>
-<tr class="even">
-<th data-quarto-table-cell-role="th">2023</th>
-<td>43.0</td>
-<td>58.0</td>
-</tr>
-<tr class="odd">
-<th data-quarto-table-cell-role="th">2024</th>
-<td>38.0</td>
-<td>58.0</td>
-</tr>
-<tr class="even">
-<th data-quarto-table-cell-role="th">2025</th>
-<td>39.0</td>
-<td>50.0</td>
-</tr>
-</tbody>
-</table>
-
+<figure class="figure">
+<p><img src="report_files/figure-html/cell-7-output-1.png" width="1143" height="787" class="figure-img"></p>
+</figure>
 </div>
 </div>
 </div>
-<p>TODO: Explain what the within-group comparisons show for the main tags. Do the patterns hold up after accounting for age and price?</p>
+<p>These graphs take a look at what percentage of games with the top two and bottom two tags from the above sections have over 10 reviews, and then compare that with other groupings of games with respect to a game’s release year (graphs on the left) and a game’s price band (graphs on the right).</p>
+<p>The top two rows of graphs reveal that the Great Soundtrack and Roguelike Deckbuilder tags almost always have a higher percentage of games with 10+ reviews than games without those tags regardless of release year or price band (save for the Great Soundtrack Tag in 2025). In other words, games with these tags tend to get over 10 reviews even when holding price and release year somewhat constant. However, the bottom two tags (Runner and Hero Shooter) do not follow the same pattern. Instead of almost always having a higher 10+ review percentage than games without those tags, these tags indicate varying patterns across the graphs. Their lower review rates don’t hold consistently within years and price bands, so part of their unadjusted gaps between 10+ review percentages may come from price or release year rather than the tag itself.</p>
 </section>
 </section>
 <section id="answer-to-our-question" class="level2">
@@ -429,7 +402,8 @@ In the onset of our project, we considered using game ownership to determine the
   fewer reviews, whether that holds after accounting for age and price, and
   how confident we are. Associations, not causes.
 -->
-<p>TODO: Direct answer.</p>
+<p>To answer our question of how community tags are associated with review-based popularity (accounting for release age and price) among paid, content-screened indie games released on Steam from 2020 to 2025, it seems that indie games that are able to fill unique niches (both in terms of genre and broad creativity as discussed above) tend to get greater amounts of reviews than those that do not. Additionally, it seems that price is associated with games that get more reviews, with a positive correlation between price and number of reviews. Furthermore, it seems like there is a slight correlation between a game’s age and its reviews. That being said, it looks like many of the more popular tags (established in the “Tags associated with more and fewer reviews” section) seem to get more reviews than other tags even when price and age are held constant. This seems to broadly indicate that there are tags that get more reviews than other tags even after accounting for price and release year.</p>
+<p>Admittedly, this conclusion was drawn from associations, and doesn’t establish causality. Although the information in this report points towards certain tags getting more reviews written than others, it isn’t official proof that this is the case. Some of the more significant tags tend to have fewer associated games, so it is hard to tell whether games with these tags are really good at creating new genres and filling niches, or if they are only beneficiaries of statistical variance. There are many more details to consider that we could look into, and we address some of them below in the Next Steps section.</p>
 </section>
 <section id="limitations" class="level2">
 <h2 class="anchored" data-anchor-id="limitations">Limitations</h2>
@@ -492,7 +466,14 @@ In the onset of our project, we considered using game ownership to determine the
 <li>Built the project website, package reference, and tutorial, and published the site to GitHub Pages</li>
 <li>Coordinated tasks and deadlines, reviewed and merged pull requests, and ran final checks and submission</li>
 </ul></li>
-<li><strong>Brock Steenblik:</strong> TODO (e.g.&nbsp;research question, exploratory data analysis, results and answer sections).</li>
+<li><strong>Brock Steenblik:</strong>
+<ul>
+<li>Helped Connor with considerations regarding data gathering (such as suggesting some sites to use)</li>
+<li>Did cursory EDA to determine the state of the dataset and if there were any holes in the data (such as identifying that around 90% of the ownership lower-bounds were 0)</li>
+<li>Did deeper EDA regarding the graphs used in the Streamlit app to understand what the data suggests about the answer to our guiding question</li>
+<li>Wrote the “Results” section of the report and added some graphs to it to help clarify given sections</li>
+<li>Wrote the “Answer to our question” of the report.</li>
+</ul></li>
 </ul>
 </section>
 <section id="use-of-ai-assistance" class="level2">
@@ -505,6 +486,7 @@ In the onset of our project, we considered using game ownership to determine the
 <ul>
 <li><p><strong>Connor Gordon:</strong> I had the aid of ChatGPT/Codex to help build and debug the acquisition and cleaning code, and check for data quality. I edited the writing, documentation, and narrowed suggestions to fit our project. AI assisted in source search for our project. Checks included automated tests, offline dataset rebuilds, and local report renders.</p></li>
 <li><p><strong>Andrew Givens:</strong> I used Claude as a coding and writing assistant to help draft and debug analysis functions, tests, the Streamlit app, and website pages. I directed the design, made the analytical decisions, and reviewed, revised, and tested the output before using it. Checks included unit tests, comparing results against the data, running the app, and rendering the site.</p></li>
+<li><p><strong>Brock Steenblik:</strong> I used a minimal amount of AI for my code. I got stuck a few times with displaying the subplots in the “Do the tag differences hold within release years and price ranges?” section and searched for answers using Google AI Mode, but otherwise all the code in the “Results” section of report.qmd and EDA.ipynb is either repurposed from Andrew’s code or is my own code.</p></li>
 </ul>
 </section>
 <section id="references" class="level2">
