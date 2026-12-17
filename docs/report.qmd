@@ -248,7 +248,14 @@ Given more time with this project, we found that there are a few things we could
   - Worked on documentation, notebooks, and cheatsheet for organizational purposes 
   - Drafted the Introduction, Data, Methods, and Limitations sections in the final report
 
-- **Andrew Givens:** TODO (e.g. analysis and visualization modules, tests, tag-source and price-outlier findings, Streamlit app, package documentation, tutorial).
+- **Andrew Givens:** I completed the following activities throughout the project:
+  - Helped design the project and proposal, and helped narrow the question from "success" to review-based popularity
+  - Analysis package: designed and built the `features` and `viz` modules (data loading, Wilson score, tag comparisons, within-group comparisons, and figures), with unit tests
+  - Identified data-quality issues that shaped the analysis, including the tag-source pattern and the \$199.99 listings behind the price-outlier rule
+  - Built and deployed the Streamlit app
+  - Built the project website, package reference, and tutorial, and published the site to GitHub Pages
+  - Coordinated tasks and deadlines, reviewed and merged pull requests, and ran final checks and submission
+
 - **Brock Steenblik:** TODO (e.g. research question, exploratory data analysis, results and answer sections).
 
 ## Use of AI assistance
@@ -261,7 +268,7 @@ Given more time with this project, we found that there are a few things we could
 
 - **Connor Gordon:** I had the aid of ChatGPT/Codex to help build and debug the acquisition and cleaning code, and check for data quality. I edited the writing, documentation, and narrowed suggestions to fit our project. AI assisted in source search for our project. Checks included automated tests, offline dataset rebuilds, and local report renders.
 
-TODO: Describe which AI tools each of us used, for what, and how we verified the results (for example, unit tests, checking outputs against the data, and rendering the tutorial from a fresh environment).
+- **Andrew Givens:** I used Claude as a coding and writing assistant to help draft and debug analysis functions, tests, the Streamlit app, and website pages. I directed the design, made the analytical decisions, and reviewed, revised, and tested the output before using it. Checks included unit tests, comparing results against the data, running the app, and rendering the site.
 
 ## References
 
