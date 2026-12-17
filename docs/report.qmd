@@ -259,11 +259,11 @@ TODO: Next steps.
 - **Connor Gordon:** TODO (e.g. data acquisition and both collections, cleaning and content screening, acquisition documentation, website and report sections).
 - **Andrew Givens:** TODO (e.g. analysis and visualization modules, tests, tag-source and price-outlier findings, Streamlit app, package documentation, tutorial).
 - **Brock Steenblik:** 
- - Helped Connor with considerations regarding data gathering (such as suggesting some sites to use)
- - Did cursory EDA to determine the state of the dataset and if there were any holes in the data (such as identifying that around 90% of the ownership lower-bounds were 0)
- - Did deeper EDA regarding the graphs used in the Streamlit app to understand what the data suggests about the answer to our guiding question
- - Wrote the "Results" section of the report and added some graphs to it to help clarify given sections
- - Wrote the "Answer to our question" of the report.
+  - Helped Connor with considerations regarding data gathering (such as suggesting some sites to use)
+  - Did cursory EDA to determine the state of the dataset and if there were any holes in the data (such as identifying that around 90% of the ownership lower-bounds were 0)
+  - Did deeper EDA regarding the graphs used in the Streamlit app to understand what the data suggests about the answer to our guiding question
+  - Wrote the "Results" section of the report and added some graphs to it to help clarify given sections
+  - Wrote the "Answer to our question" of the report.
 
 ## Use of AI assistance
 
@@ -273,7 +273,12 @@ TODO: Next steps.
   verified the result. Each person should add their own part.
 -->
 
-TODO: Describe which AI tools each of us used, for what, and how we verified the results (for example, unit tests, checking outputs against the data, and rendering the tutorial from a fresh environment).
+- **Connor Gordon:** I had the aid of ChatGPT/Codex to help build and debug the acquisition and cleaning code, and check for data quality. I edited the writing, documentation, and narrowed suggestions to fit our project. AI assisted in source search for our project. Checks included automated tests, offline dataset rebuilds, and local report renders.
+
+- **Andrew Givens:** I used Claude as a coding and writing assistant to help draft and debug analysis functions, tests, the Streamlit app, and website pages. I directed the design, made the analytical decisions, and reviewed, revised, and tested the output before using it. Checks included unit tests, comparing results against the data, running the app, and rendering the site.
+
+- **Brock Steenblik:** I used a minimal amount of AI for my code. I got stuck a few times with displaying the subplots in the "Do the tag differences hold within release years and price ranges?" section and searched for answers using Google AI Mode, but otherwise all the code in the "Results" section of report.qmd and EDA.ipynb is either repurposed from Andrew's code or is my own code.
+
 
 ## References
 
