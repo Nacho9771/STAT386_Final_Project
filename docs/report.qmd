@@ -152,30 +152,55 @@ The above graph shows an unadjusted summary of which tags tend to be more or les
 Among the successful tags, it seems like many of them share a quality of having artistic creativity (such as with the Great Soundtrack, Narrative, or Beautiful tags) or catering to a certain tone/mood (such as with the Wholesome and Cozy tags). Some tags also point towards certain genres that may not currently be as popular outside of non-indie spaces, as shown with the Roguelike Deckbuilder tag (which may not be well-known as a genre outside of gaming spaces) or Turn-Based (which definitely is a popular genre, though likely less so in Triple-A spaces). That being said, both the Roguelike Deckbuilder tag and the Turn-Based tag are fairly small and consequently could be prone to increased variance. This suggests that indie games that *can* fill unique and underrepresented niches may draw more attention than indie games that do not.
 
 ### Do the tag differences hold within release years and price ranges?
-
 ```{python}
 #| echo: false
 # Example: one tag within release years. Change the tag, or add more tags,
 # to support the main findings. The app does this interactively.
-tag = "Roguelike Deckbuilder"
-by_year = compare_tag(games, tags, tag, by="release_year")
-table = by_year.pivot(index="release_year", columns="has_tag", values="pct_10_reviews")
-table.columns = [f"Without {tag}", f"With {tag}"]
-(table * 100).round(0).rename_axis("Release year")
+import matplotlib.pyplot as plt
+
+games["price_band"] = pd.cut(games["base_price_usd"], [0, 2.99, 4.99, 9.99, 19.99, 100.0],
+                                 labels=["Under $3", "$3–5", "$5–10", "$10–20", "$20+"])
+
+fig, ax = plt.subplots(nrows = 4, ncols = 2, figsize=(12, 8))
+
+def make_one_plot(tag, column, pos):
+    by_group = compare_tag(games, tags, tag, by=column)
+    wide = by_group.pivot(index=column, columns="has_tag", values="pct_10_reviews")
+    wide = wide.rename(columns={True: f"With {tag}", False: f"Without {tag}"})
+    wide = wide.reindex(columns=[f"Without {tag}", f"With {tag}"])
+
+
+    positions = range(len(wide))
+    ax[pos].bar([p - 0.2 for p in positions], wide.iloc[:, 0] * 100, width=0.4,
+            color="#9aa5b1", label=wide.columns[0])
+    ax[pos].bar([p + 0.2 for p in positions], wide.iloc[:, 1] * 100, width=0.4,
+            color="#2a6f97", label=wide.columns[1])
+    ax[pos].set_xticks(list(positions), [str(i) for i in wide.index])
+    ax[pos].set_ylabel("%  of games w/ 10+ reviews")
+    ax[pos].set_xlabel(f"{column}")
+    ax[pos].set_ylim(0, 100)
+    ax[pos].spines[["top", "right"]].set_visible(False)
+    ax[pos].legend(frameon=True)
+
+
+make_one_plot(tag = "Great Soundtrack", column = "release_year", pos = (0, 0))
+make_one_plot(tag = "Great Soundtrack", column = "price_band", pos = (0, 1))
+make_one_plot(tag = "Roguelike Deckbuilder", column = "release_year", pos = (1, 0))
+make_one_plot(tag = "Roguelike Deckbuilder", column = "price_band", pos = (1, 1))
+make_one_plot(tag = "Runner", column = "release_year", pos = (2, 0))
+make_one_plot(tag = "Runner", column = "price_band", pos = (2, 1))
+make_one_plot(tag = "Hero Shooter", column = "release_year", pos = (3, 0))
+make_one_plot(tag = "Hero Shooter", column = "price_band", pos = (3, 1))
+
+fig.tight_layout()
+plt.show()
+
 ```
 
-```{python}
-#| echo: false
-# Example: one tag within release years. Change the tag, or add more tags,
-# to support the main findings. The app does this interactively.
-tag = "Roguelike Deckbuilder"
-by_year = compare_tag(games, tags, tag, by="release_year")
-table = by_year.pivot(index="release_year", columns="has_tag", values="pct_10_reviews")
-table.columns = [f"Without {tag}", f"With {tag}"]
-(table * 100).round(0).rename_axis("Release year")
-```
+These graphs take a look at what percentage of games with the top two and bottom two tags from the above sections have over 10 reviews, and then compare that with other groupings of games with respect to a game's release year (graphs on the left) and a game's price band (graphs on the right).
 
-TODO: Explain what the within-group comparisons show for the main tags. Do the patterns hold up after accounting for age and price?
+The top two rows of graphs reveal that the Great Soundtrack and Roguelike Deckbuilder tags almost always have a higher percentage of games with 10+ reviews than games without those tags regardless of release year or price band (save for the Great Soundtrack Tag in 2025). In other words, games with these tags tend to get over 10 reviews even when holding price and release year somewhat constant.
+However, the bottom two tags (Runner and Hero Shooter) do not follow the same pattern. Instead of almost always having a higher 10+ review percentage than games without those tags, these tags indicate varying patterns across the graphs. This indicates that these tags likely are not the sole reason why some games get more than 10 reviews, and indicates that the number of reviews that games with these tags get could be influenced by their price, release year, or other external factors.
 
 ## Answer to our question
 
