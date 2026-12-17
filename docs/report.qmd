@@ -138,11 +138,11 @@ Interestingly, it appears that there is a positive correlation between an indie 
 
 ```{python}
 #| echo: false
-#| fig-cap: "Reviews versus undiscounted price. The black line follows the median within price bins."
+#| fig-cap: "Reviews versus days since release. The black line follows the median within price bins."
 fig = plot_reviews_vs(games, "days_since_release")
 ```
 
-Contrary to the above price section, it seems like there isn't much of a connection between a game's age and the number of reviews it has. Although there is a slightly positive trend in the black trend line, the rank correlation is around 0.1 and means that a game's age barely gives insight into its number of reviews. 
+Contrary to the above price section, it seems like there isn't much of a connection between a game's age and the number of reviews it has. Although there is a slightly positive trend in the black trend line, the rank correlation is around 0.1 and means that a game's age barely gives insight into its number of reviews. Part of the reason the correlation is so low is because most reviews come right after launch. For a typical game, half of all its reviews came in the first 90 days (and first-90-day reviews correlate about 0.91 with total reviews). Very few reviews come out once a game is past launch, so an older game won't have many more reviews than a newer game, hence the lower correlation.
 
 ### Tags associated with more and fewer reviews
 
