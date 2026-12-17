@@ -149,7 +149,7 @@ TODO: Which tags stand out, in each direction? Note these are unadjusted.
 -->
 The above graph shows an unadjusted summary of which tags tend to be more or less popular within the realm of indie games on Steam. An interesting detail to note is that some of the least popular indie game tags from the graph are from incredibly popular genres such as Hero Shooters (which include games like [Marvel Rivals](https://store.steampowered.com/app/2767030/Marvel_Rivals/) and [Team Fortress 2](https://store.steampowered.com/app/440/Team_Fortress_2/)), Third-Person Shooters (such as [Warframe](https://store.steampowered.com/app/230410/Warframe/)), and 2D Fighters (such as [Street Fighter 6](https://store.steampowered.com/app/1364780/Street_Fighter_6/)). Although some of the unpopular listed genres are somewhat niche (such as the Runner genre), it seems that indie games within already popular genres may get passed by simply because those genre niches are already filled.
 
-Among the successful tags, it seems like many of them share a quality of having artistic creativity (such as with the Great Soundtrack, Narrative, or Beautiful tags) or catering to a certain tone/mood (such as with the Wholesome and Cozy tags). Some tags also point towards certain genres that may not currently be as popular outside of non-indie spaces, as shown with the Roguelike Deckbuilder tag (which may not be well-known as a genre outside of gaming spaces) or Turn-Based (which definitely is a popular genre, though likely less so in Triple-A spaces). This suggests that indie games that *can* fill unique and underrepresented niches may draw more attention than indie games that do not.
+Among the successful tags, it seems like many of them share a quality of having artistic creativity (such as with the Great Soundtrack, Narrative, or Beautiful tags) or catering to a certain tone/mood (such as with the Wholesome and Cozy tags). Some tags also point towards certain genres that may not currently be as popular outside of non-indie spaces, as shown with the Roguelike Deckbuilder tag (which may not be well-known as a genre outside of gaming spaces) or Turn-Based (which definitely is a popular genre, though likely less so in Triple-A spaces). That being said, both the Roguelike Deckbuilder tag and the Turn-Based tag are fairly small and consequently could be prone to increased variance. This suggests that indie games that *can* fill unique and underrepresented niches may draw more attention than indie games that do not.
 
 ### Do the tag differences hold within release years and price ranges?
 
@@ -157,7 +157,18 @@ Among the successful tags, it seems like many of them share a quality of having 
 #| echo: false
 # Example: one tag within release years. Change the tag, or add more tags,
 # to support the main findings. The app does this interactively.
-tag = "Rogue-lite"
+tag = "Roguelike Deckbuilder"
+by_year = compare_tag(games, tags, tag, by="release_year")
+table = by_year.pivot(index="release_year", columns="has_tag", values="pct_10_reviews")
+table.columns = [f"Without {tag}", f"With {tag}"]
+(table * 100).round(0).rename_axis("Release year")
+```
+
+```{python}
+#| echo: false
+# Example: one tag within release years. Change the tag, or add more tags,
+# to support the main findings. The app does this interactively.
+tag = "Roguelike Deckbuilder"
 by_year = compare_tag(games, tags, tag, by="release_year")
 table = by_year.pivot(index="release_year", columns="has_tag", values="pct_10_reviews")
 table.columns = [f"Without {tag}", f"With {tag}"]
@@ -176,7 +187,9 @@ TODO: Explain what the within-group comparisons show for the main tags. Do the p
   how confident we are. Associations, not causes.
 -->
 
-TODO: Direct answer.
+To answer our question of how community tags are associated with review-based popularity (accounting for release age and price) among paid, content-screened indie games released on Steam from 2020 to 2025, it seems that indie games that are able to fill unique niches (both in terms of genre and broad creativity as discussed above) tend to get greater amounts of reviews than those that do not. Additionally, it seems that price plays a bit of a part in determining which games are more popular, with a positive correlation between price and number of reviews. Furthermore, it seems like there is a slight correlation between a game's age and its reviews. That being said, it looks like many of the more popular tags (established in the "Tags associated with more and fewer reviews" section) seem to get more reviews than other tags even when price and age are held constant. This seems to broadly indicate that there are tags that get more reviews than other tags independent of external factors.
+
+Admittedly, this conclusion was drawn from associations, and doesn't establish causality. Although the information in this report points towards certain tags getting more reviews written than others, it isn't official proof that this is the case. Some of the more significant tags tend to have fewer associated games, so it is hard to tell whether games with these tags are really good at creating new genres and filling niches, or if they are only beneficiaries of statistical variance. There are many more details to consider that we could look into, and we address some of them below in the Next Steps section. 
 
 ## Limitations
 
